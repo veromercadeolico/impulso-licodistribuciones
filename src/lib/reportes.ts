@@ -1,4 +1,5 @@
 import { sql } from "./db";
+import { separarPorEstablecimiento, type EstablecimientoVenta } from "./establecimientos";
 import { ahoraBogota } from "./formato";
 import { aMinutos, clasificarTurno, type EstadoCumplimiento } from "./reglas";
 
@@ -71,18 +72,23 @@ export type VentaDetalle = {
   ml: number;
   unidades_caja: number;
   cantidad: number;
+  /** Bar dentro del punto, cuando el punto tiene varios establecimientos (p. ej. Mall Centenario). */
+  establecimiento: string | null;
 };
 
+type FilaVenta = Omit<VentaDetalle, "establecimiento"> & { establecimientos: EstablecimientoVenta[] | null };
+
 export async function ventasDelPeriodo(periodoId: string, canal?: string | null): Promise<VentaDetalle[]> {
-  return (await sql`SELECT t.id AS turno_id, t.inicio::date::text AS dia, t.canal, p.nombre AS lugar, p.municipio,
-      u.nombre AS impulsadora, pr.item, pr.referencia, pr.descripcion, pr.marca, pr.ml, pr.unidades_caja, i.cantidad
+  const filas = (await sql`SELECT t.id AS turno_id, t.inicio::date::text AS dia, t.canal, p.nombre AS lugar, p.municipio,
+      u.nombre AS impulsadora, pr.item, pr.referencia, pr.descripcion, pr.marca, pr.ml, pr.unidades_caja, i.cantidad, r.establecimientos
     FROM reporte_items i
     JOIN reportes_venta r ON r.id = i.reporte_id JOIN turnos t ON t.id = r.turno_id
     JOIN puntos p ON p.id = t.punto_id JOIN usuarios u ON u.id = t.impulsadora_id
     JOIN productos pr ON pr.item = i.producto_item
     WHERE t.periodo_id = ${periodoId} AND NOT t.cancelado
       AND (${canal ?? null}::text IS NULL OR t.canal = ${canal ?? null})
-    ORDER BY t.inicio, p.nombre`) as VentaDetalle[];
+    ORDER BY t.inicio, p.nombre`) as FilaVenta[];
+  return separarPorEstablecimiento(filas);
 }
 
 export function agrupar<T>(filas: T[], clave: (f: T) => string): [string, T[]][] {

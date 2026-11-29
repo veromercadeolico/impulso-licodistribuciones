@@ -159,3 +159,13 @@ export async function guardarPunto(f: FormData) {
   revalidatePath("/admin/puntos");
   redirect(`/admin/puntos?ok=${encodeURIComponent("Ubicación del punto guardada.")}`);
 }
+
+/** Puntos con varios bares (p. ej. Mall Centenario): el reporte de ventas pide cada establecimiento y sus ventas. */
+export async function marcarVariosEstablecimientos(f: FormData) {
+  await exigirRol("admin", "trade");
+  const varios = f.get("valor") === "si";
+  await sql`UPDATE puntos SET varios_establecimientos = ${varios} WHERE id = ${String(f.get("id"))}`;
+  revalidatePath("/admin/puntos");
+  const aviso = varios ? "Listo: el reporte de este punto pedirá cada establecimiento y sus ventas." : "Listo: el punto vuelve a un solo establecimiento.";
+  redirect(`/admin/puntos?ok=${encodeURIComponent(aviso)}`);
+}

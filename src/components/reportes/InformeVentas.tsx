@@ -22,10 +22,11 @@ export async function InformeVentas({ periodoId }: { periodoId: string }) {
         <Kpi valor={String(puntos)} etiqueta="Turnos con venta" />
       </div>
       {agrupar(ventas, (v) => v.dia).map(([dia, delDia]) => {
-        const filas = agrupar(delDia, (v) => v.turno_id);
+        const filas = agrupar(delDia, (v) => `${v.turno_id}|${v.establecimiento ?? ""}`);
+        const puntosDia = new Set(delDia.map((v) => v.turno_id)).size;
         const suma = (l: typeof ventas, item: number) => l.filter((v) => v.item === item).reduce((s, v) => s + v.cantidad, 0);
         return (
-          <Tarjeta key={dia} titulo={`${fechaLarga(dia)} · ${filas.length} ${filas.length === 1 ? "punto" : "puntos"}`}>
+          <Tarjeta key={dia} titulo={`${fechaLarga(dia)} · ${puntosDia} ${puntosDia === 1 ? "punto" : "puntos"}`}>
             <div className="overflow-x-auto">
               <table className="tabla">
                 <thead>
@@ -38,7 +39,7 @@ export async function InformeVentas({ periodoId }: { periodoId: string }) {
                 <tbody>
                   {filas.map(([id, l]) => (
                     <tr key={id}>
-                      <td className="whitespace-nowrap">{l[0].lugar}</td>
+                      <td className="whitespace-nowrap">{l[0].lugar}{l[0].establecimiento && <span className="text-suave"> · {l[0].establecimiento}</span>}</td>
                       {referencias.map((r) => <td key={r.item} className="num">{suma(l, r.item) || ""}</td>)}
                       <td className="num font-semibold">{l.reduce((s, v) => s + v.cantidad, 0)}</td>
                       <td className="num">{numero(l.reduce((s, v) => s + cajas(v.cantidad, v.unidades_caja), 0), 2)}</td>

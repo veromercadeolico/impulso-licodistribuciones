@@ -1,12 +1,12 @@
 import { Avisos, Encabezado, Insignia, Vacio } from "@/components/ui";
 import { exigirRol } from "@/lib/auth";
 import { sql } from "@/lib/db";
-import { guardarPunto } from "../acciones";
+import { guardarPunto, marcarVariosEstablecimientos } from "../acciones";
 
 export default async function PuntosPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
-  await exigirRol("admin");
+  await exigirRol("admin", "trade");
   const sp = await searchParams;
-  const puntos = await sql`SELECT p.id, p.nombre, p.municipio, p.lat, p.lng, u.lat AS ultima_lat, u.lng AS ultima_lng
+  const puntos = await sql`SELECT p.id, p.nombre, p.municipio, p.lat, p.lng, p.varios_establecimientos, u.lat AS ultima_lat, u.lng AS ultima_lng
     FROM puntos p LEFT JOIN LATERAL (
       SELECT a.lat, a.lng FROM asistencias a JOIN turnos t ON t.id = a.turno_id
       WHERE t.punto_id = p.id AND a.tipo = 'entrada' ORDER BY a.registrado_en DESC LIMIT 1
@@ -33,6 +33,18 @@ export default async function PuntosPage({ searchParams }: { searchParams: Promi
             {p.lat === null && p.ultima_lat !== null && (
               <p className="mt-1 text-xs text-suave">Coordenadas sugeridas de la última entrada registrada. Confírmalas antes de guardar.</p>
             )}
+            <form action={marcarVariosEstablecimientos} className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-linea pt-2">
+              <input type="hidden" name="id" value={p.id} />
+              <input type="hidden" name="valor" value={p.varios_establecimientos ? "no" : "si"} />
+              <p className="text-sm">
+                {p.varios_establecimientos
+                  ? "Tiene varios establecimientos: la impulsadora reporta cada bar y sus ventas."
+                  : "Un solo establecimiento."}
+              </p>
+              <button className="boton-sec text-sm">
+                {p.varios_establecimientos ? "Quitar varios establecimientos" : "Marcar varios establecimientos"}
+              </button>
+            </form>
           </li>
         ))}
       </ul>

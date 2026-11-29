@@ -20,6 +20,7 @@ const MENU: Record<Rol, ItemNav[]> = {
     { href: "/solicitudes", texto: "Solicitudes", icono: "lista" },
     { href: "/reportes", texto: "Efectividad", icono: "grafico" },
     { href: "/admin/usuarios", texto: "Equipo", icono: "usuarios" },
+    { href: "/admin/puntos", texto: "Puntos", icono: "pin" },
   ],
   vendedor: [
     { href: "/solicitudes", texto: "Mis solicitudes", icono: "lista" },

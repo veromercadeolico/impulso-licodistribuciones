@@ -250,3 +250,8 @@ ALTER TABLE turnos ADD COLUMN IF NOT EXISTS servicio text NOT NULL DEFAULT 'impu
 -- Degustación que pide el vendedor en la solicitud: {"presentacion": "Botella", "cantidad": 2}, de la marca de la solicitud.
 -- Si está vacía, la propuesta usa la tabla por canal (DEGUSTACION_POR_CANAL).
 ALTER TABLE solicitudes ADD COLUMN IF NOT EXISTS degustacion_pedida jsonb;
+
+-- Puntos con varios bares (p. ej. Mall Centenario): la impulsadora reporta las ventas por establecimiento (noviembre 2026).
+-- Columnas nuevas: no cambian datos existentes. reporte_items sigue guardando el total por producto del turno.
+ALTER TABLE puntos ADD COLUMN IF NOT EXISTS varios_establecimientos boolean NOT NULL DEFAULT false;
+ALTER TABLE reportes_venta ADD COLUMN IF NOT EXISTS establecimientos jsonb;

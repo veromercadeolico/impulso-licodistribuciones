@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { exigirRol } from "@/lib/auth";
 import { leerCompetencia, resumenCompetencia, type Competencia } from "@/lib/competencia";
+import { leerVentas, type EstablecimientoVenta, type ItemVenta } from "@/lib/establecimientos";
 import { sql } from "@/lib/db";
 import { ahoraBogota, AREAS_TURNO, duracion, fechaCorta, horario } from "@/lib/formato";
 import { escapar, notificar } from "@/lib/notificar";
@@ -14,7 +15,7 @@ const MAX_FOTO_BASE64 = 2_000_000;
 const ANTICIPO_ENTRADA_MIN = 60;
 
 async function turnoPropio(turnoId: string, impulsadoraId: string) {
-  const [t] = await sql`SELECT t.*, t.inicio::text AS inicio_txt, t.fin::text AS fin_txt, p.nombre AS lugar, p.lat, p.lng
+  const [t] = await sql`SELECT t.*, t.inicio::text AS inicio_txt, t.fin::text AS fin_txt, p.nombre AS lugar, p.lat, p.lng, p.varios_establecimientos
     FROM turnos t JOIN puntos p ON p.id = t.punto_id
     WHERE t.id = ${turnoId} AND t.impulsadora_id = ${impulsadoraId} AND t.publicado AND NOT t.cancelado`;
   return t;
@@ -106,11 +107,9 @@ export async function enviarReporteVentas(datos: FormData) {
   if (!salida) error("Registra tu salida antes de enviar las ventas.");
   if (reporte) error("El reporte de ventas de este turno ya fue enviado.");
 
-  const items = [...datos.entries()]
-    .filter(([k]) => k.startsWith("p_"))
-    .map(([k, v]) => ({ item: Number(k.slice(2)), cantidad: Number(v) }))
-    .filter((x) => x.cantidad !== 0);
-  if (items.some((x) => !Number.isInteger(x.cantidad) || x.cantidad < 0)) error("Las cantidades deben ser números enteros.");
+  const ventas = leerVentas(datos, !!turno.varios_establecimientos);
+  if ("error" in ventas) error(ventas.error);
+  const { items, establecimientos } = ventas as { items: ItemVenta[]; establecimientos: EstablecimientoVenta[] | null };
 
   const degustacion = await sql`SELECT id, asignado, marca, presentacion FROM degustacion WHERE turno_id = ${turnoId}`;
   const usos = degustacion.map((d) => ({
@@ -134,8 +133,9 @@ export async function enviarReporteVentas(datos: FormData) {
   const publicidad = String(datos.get("publicidad") ?? "").trim().slice(0, 500) || null;
   const reporteId = randomUUID();
   await sql.transaction([
-    sql`INSERT INTO reportes_venta (id, turno_id, observaciones, competencia, publicidad)
-      VALUES (${reporteId}, ${turnoId}, ${observaciones}, ${JSON.stringify(competencia)}::jsonb, ${publicidad})`,
+    sql`INSERT INTO reportes_venta (id, turno_id, observaciones, competencia, publicidad, establecimientos)
+      VALUES (${reporteId}, ${turnoId}, ${observaciones}, ${JSON.stringify(competencia)}::jsonb, ${publicidad},
+        ${establecimientos ? JSON.stringify(establecimientos) : null}::jsonb)`,
     sql`INSERT INTO reporte_items (reporte_id, producto_item, cantidad)
       SELECT ${reporteId}::uuid, x.item, x.cantidad
       FROM jsonb_to_recordset(${JSON.stringify(items)}::jsonb) AS x(item int, cantidad int)`,
@@ -144,19 +144,30 @@ export async function enviarReporteVentas(datos: FormData) {
   ]);
 
   const [detalle, destinatarios] = await Promise.all([
-    sql`SELECT p.descripcion, i.cantidad FROM reporte_items i JOIN productos p ON p.item = i.producto_item
+    sql`SELECT p.item, p.descripcion, i.cantidad FROM reporte_items i JOIN productos p ON p.item = i.producto_item
       WHERE i.reporte_id = ${reporteId} ORDER BY p.descripcion`,
     sql`SELECT id FROM usuarios WHERE activo AND (rol = 'trade' OR (rol = 'lider_canal' AND (canal IS NULL OR canal = ${turno.canal}))
         OR id = (SELECT vendedor_id FROM solicitudes WHERE id = ${turno.solicitud_id}))`,
   ]);
   const total = detalle.reduce((s, d) => s + d.cantidad, 0);
   const filasHtml = detalle.map((d) => `<tr><td>${escapar(d.descripcion)}</td><td align="right">${d.cantidad}</td></tr>`).join("");
+  const nombreProducto = new Map(detalle.map((d) => [d.item, d.descripcion]));
+  const bares = establecimientos ?? [];
+  const resumenBares = bares.length ? ` Establecimientos activados: ${bares.map((b) => b.nombre).join(", ")}.` : "";
+  const baresHtml = bares
+    .map((b) => {
+      const unidades = b.items.reduce((s, x) => s + x.cantidad, 0);
+      const lista = b.items.map((x) => `${escapar(nombreProducto.get(x.item) ?? String(x.item))}: ${x.cantidad}`).join("<br>");
+      return `<p><strong>${escapar(b.nombre)}</strong> (${unidades} unidades)${lista ? `<br>${lista}` : ""}</p>`;
+    })
+    .join("");
   await notificar(destinatarios.map((d) => d.id), {
     titulo: `Ventas ${turno.lugar}: ${total} unidades`,
-    cuerpo: `${usuario.nombre} reportó ${total} unidades el ${fechaCorta(turno.inicio_txt)}, turno de ${horario(turno.inicio_txt, turno.fin_txt)}. ${resumenCompetencia(competencia)}`,
+    cuerpo: `${usuario.nombre} reportó ${total} unidades el ${fechaCorta(turno.inicio_txt)}, turno de ${horario(turno.inicio_txt, turno.fin_txt)}. ${resumenCompetencia(competencia)}${resumenBares}`,
     enlace: "/reportes",
     correo: true,
     detalleHtml:
+      (baresHtml ? `<p>Ventas por establecimiento:</p>${baresHtml}` : "") +
       (detalle.length ? `<table cellpadding="4"><tr><th align="left">Producto</th><th>Unidades</th></tr>${filasHtml}</table>` : "") +
       `<p>${escapar(resumenCompetencia(competencia))}</p>` +
       (publicidad ? `<p>Publicidad del establecimiento: ${escapar(publicidad)}</p>` : ""),
