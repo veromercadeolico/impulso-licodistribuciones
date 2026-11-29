@@ -91,24 +91,25 @@ export async function registrarAsistencia(entrada: {
   return {};
 }
 
-export async function enviarReporteVentas(datos: FormData) {
+/** Si algo falta devuelve el error sin recargar la página, para que el formulario conserve lo escrito. */
+export async function enviarReporteVentas(datos: FormData): Promise<{ error: string } | undefined> {
   const usuario = await exigirRol("impulsadora");
   const turnoId = String(datos.get("turno"));
   const destino = `/turnos/${turnoId}`;
-  const error = (m: string): never => redirect(`${destino}?error=${encodeURIComponent(m)}`);
+  const error = (m: string) => ({ error: m });
 
   const turno = await turnoPropio(turnoId, usuario.id);
-  if (!turno) error("Este turno no está asignado a ti.");
-  if (turno.servicio === "bartender") error("Los turnos de bartender no llevan reporte de ventas.");
+  if (!turno) return error("Este turno no está asignado a ti.");
+  if (turno.servicio === "bartender") return error("Los turnos de bartender no llevan reporte de ventas.");
 
   const [{ salida, reporte }] = await sql`SELECT
     EXISTS (SELECT 1 FROM asistencias WHERE turno_id = ${turnoId} AND tipo = 'salida') AS salida,
     EXISTS (SELECT 1 FROM reportes_venta WHERE turno_id = ${turnoId}) AS reporte`;
-  if (!salida) error("Registra tu salida antes de enviar las ventas.");
-  if (reporte) error("El reporte de ventas de este turno ya fue enviado.");
+  if (!salida) return error("Registra tu salida antes de enviar las ventas.");
+  if (reporte) return error("El reporte de ventas de este turno ya fue enviado.");
 
   const ventas = leerVentas(datos, !!turno.varios_establecimientos);
-  if ("error" in ventas) error(ventas.error);
+  if ("error" in ventas) return error(ventas.error);
   const { items, establecimientos } = ventas as { items: ItemVenta[]; establecimientos: EstablecimientoVenta[] | null };
 
   const degustacion = await sql`SELECT id, asignado, marca, presentacion FROM degustacion WHERE turno_id = ${turnoId}`;
@@ -121,12 +122,12 @@ export async function enviarReporteVentas(datos: FormData) {
   }));
   for (const u of usos) {
     if (!Number.isInteger(u.usado) || !Number.isInteger(u.sobrante) || u.usado < 0 || u.sobrante < 0 || u.usado + u.sobrante !== u.asignado) {
-      error(`En ${u.etiqueta}, lo usado más lo sobrante debe sumar ${u.asignado}.`);
+      return error(`En ${u.etiqueta}, lo usado más lo sobrante debe sumar ${u.asignado}.`);
     }
   }
 
   const leida = leerCompetencia(datos);
-  if ("error" in leida) error(leida.error);
+  if ("error" in leida) return error(leida.error);
   const { competencia } = leida as { competencia: Competencia };
 
   const observaciones = String(datos.get("observaciones") ?? "").trim() || null;

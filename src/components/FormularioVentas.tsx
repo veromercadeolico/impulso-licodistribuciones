@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { enviarReporteVentas } from "@/app/(app)/turnos/acciones";
 import { ACTIVIDADES_COMPETENCIA } from "@/lib/competencia";
 import { buscarReferencias, esDeLaMarca, ordenarPorLiquidador, type ProductoVenta } from "@/lib/liquidador";
@@ -26,6 +26,9 @@ export function FormularioVentas({
   const [cantidades, setCantidades] = useState<Record<string, string>>({});
   const [bares, setBares] = useState<number[]>([0]);
   const [competencia, setCompetencia] = useState<"si" | "no" | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [enviando, iniciarEnvio] = useTransition();
+  const avisoRef = useRef<HTMLParagraphElement>(null);
   const total = Object.values(cantidades).reduce((s, v) => s + (Number(v) || 0), 0);
   const cambiar = (campo: string, valor: string) => setCantidades((c) => ({ ...c, [campo]: valor }));
 
@@ -33,7 +36,22 @@ export function FormularioVentas({
   const principales = useMemo(() => ordenarPorLiquidador(productos.filter((p) => esDeLaMarca(marcaCodigo, p))), [productos, marcaCodigo]);
 
   return (
-    <form action={enviarReporteVentas} className="space-y-4">
+    <form
+      className="space-y-4"
+      onSubmit={(e) => {
+        // Se envía sin recargar la página: si falta algo, se muestra el aviso y lo escrito se conserva.
+        e.preventDefault();
+        const datos = new FormData(e.currentTarget);
+        setAviso(null);
+        iniciarEnvio(async () => {
+          const r = await enviarReporteVentas(datos);
+          if (r?.error) {
+            setAviso(r.error);
+            setTimeout(() => avisoRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 0);
+          }
+        });
+      }}
+    >
       <input type="hidden" name="turno" value={turnoId} />
 
       {degustacion.length > 0 && (
@@ -157,9 +175,15 @@ export function FormularioVentas({
         )}
       </fieldset>
 
+      {aviso && (
+        <p ref={avisoRef} role="alert" className="rounded-xl bg-error-claro px-3.5 py-2.5 text-sm text-error">
+          {aviso} Lo que ya escribiste se conserva: corrige y vuelve a enviar.
+        </p>
+      )}
+
       <div className="sticky bottom-16 flex items-center justify-between gap-3 tarjeta-compacta shadow-md lg:bottom-2">
         <p className="text-sm"><strong className="text-lg tabular-nums">{total}</strong> unidades</p>
-        <button className="boton">Enviar reporte</button>
+        <button className="boton" disabled={enviando} aria-disabled={enviando}>{enviando ? "Enviando…" : "Enviar reporte"}</button>
       </div>
     </form>
   );
