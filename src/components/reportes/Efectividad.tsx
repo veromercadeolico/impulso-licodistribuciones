@@ -2,6 +2,7 @@ import { Insignia, Kpi, Tarjeta, Vacio } from "@/components/ui";
 import { sql } from "@/lib/db";
 import { duracion, fechaCorta, hora, numero, porcentaje } from "@/lib/formato";
 import { aMinutos, META_CUMPLIMIENTO, type EstadoCumplimiento } from "@/lib/reglas";
+import { resumirVentas } from "@/lib/presentaciones";
 import { agrupar, turnosDelPeriodo, ventasDelPeriodo } from "@/lib/reportes";
 
 const ESTADOS: { id: EstadoCumplimiento; texto: string; color: string }[] = [
@@ -23,8 +24,8 @@ export async function Efectividad({ periodoId }: { periodoId: string }) {
   const cuenta = (lista: typeof turnos, e: EstadoCumplimiento) => lista.filter((t) => t.estado === e).length;
   const cumplidos = cuenta(medidos, "cumplido");
   const tasa = medidos.length ? cumplidos / medidos.length : 0;
-  const aguardiente = ventas.filter((v) => /AMARILLO|CRISTAL/.test(v.marca)).reduce((s, v) => s + v.cantidad, 0);
-  const ron = ventas.filter((v) => /RON VIEJO/.test(v.marca)).reduce((s, v) => s + v.cantidad, 0);
+  // Aguardiente Amarillo por presentación: no se suman medias con botellas.
+  const aa = resumirVentas(ventas).find((l) => l.linea === "Aguardiente Amarillo")?.cantidades ?? {};
 
   const porDia = agrupar(medidos, (t) => t.dia);
   const maxDia = Math.max(1, ...porDia.map(([, l]) => l.length));
@@ -45,7 +46,7 @@ export async function Efectividad({ periodoId }: { periodoId: string }) {
         />
         <Kpi valor={String(cuenta(medidos, "sin_reportes"))} etiqueta="Turnos sin ningún reporte" />
         <Kpi valor={String(cuenta(medidos, "cambio_pdv"))} etiqueta="Turnos en otro PDV" />
-        <Kpi valor={`${numero(aguardiente)} / ${numero(ron)}`} etiqueta="Uds aguardiente / ron" />
+        <Kpi valor={`${numero(aa.Botella ?? 0)} / ${numero(aa.Media ?? 0)}`} etiqueta="Botellas / medias de Aguardiente Amarillo" />
       </div>
 
       <Tarjeta titulo="Cumplimiento de turnos por día">
@@ -134,20 +135,19 @@ export async function Efectividad({ periodoId }: { periodoId: string }) {
           <div className="overflow-x-auto">
             <table className="tabla">
               <thead>
-                <tr><th>Canal</th><th className="num">Total</th><th className="num">Proyectados</th><th className="num">Dif.</th><th className="num">Uds por turno</th></tr>
+                <tr><th>Canal</th><th className="num">Total</th><th className="num">Proyectados</th><th className="num">Dif.</th><th className="num">Con ventas</th></tr>
               </thead>
               <tbody>
                 {canales.map((c) => {
                   const lista = turnos.filter((t) => t.canal === c.codigo);
                   const conVenta = lista.filter((t) => t.con_ventas);
-                  const uds = conVenta.reduce((s, t) => s + t.unidades, 0);
                   return (
                     <tr key={c.codigo}>
                       <td>{c.nombre}</td>
                       <td className="num">{lista.length}</td>
                       <td className="num">{c.meta_semanal}</td>
                       <td className="num">{lista.length - c.meta_semanal}</td>
-                      <td className="num">{conVenta.length ? numero(uds / conVenta.length, 1) : "–"}</td>
+                      <td className="num">{conVenta.length}</td>
                     </tr>
                   );
                 })}
