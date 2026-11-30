@@ -12,7 +12,8 @@ import { nombrePeriodo } from "@/lib/formato";
 
 export async function GET(req: Request) {
   const usuario = await usuarioActual();
-  if (usuario?.rol !== "trade" && usuario?.rol !== "admin" && usuario?.rol !== "supervisor") return new Response("No autorizado", { status: 403 });
+  // Gerencia comercial también lo descarga, solo para consulta.
+  if (!["trade", "admin", "supervisor", "director"].includes(usuario?.rol ?? "")) return new Response("No autorizado", { status: 403 });
   const periodoId = new URL(req.url).searchParams.get("p") ?? "";
   if (!/^[0-9a-f-]{36}$/.test(periodoId)) return new Response("Periodo no válido", { status: 400 });
   // Con ?dia=AAAA-MM-DD (uno o varios) salen solo esos días e incluye la propuesta aún sin aprobar, para revisarla.

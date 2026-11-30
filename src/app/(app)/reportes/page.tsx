@@ -31,11 +31,12 @@ export default async function ReportesPage({ searchParams }: { searchParams: Par
     director: "informe",
     vendedor: "activaciones",
   };
-  // Administración y supervisión pueden ver el reporte de cada rol.
-  const esAdmin = usuario.rol === "admin" || usuario.rol === "supervisor";
+  // Administración, supervisión y gerencia comercial pueden ver el reporte de cada rol (solo consulta).
+  const esAdmin = usuario.rol === "admin" || usuario.rol === "supervisor" || usuario.rol === "director";
   const vista: Vista = esAdmin
-    ? (["efectividad", "desempeno", "informe"] as const).find((v) => v === sp.vista) ?? "efectividad"
+    ? (["efectividad", "desempeno", "informe"] as const).find((v) => v === sp.vista) ?? (usuario.rol === "director" ? "informe" : "efectividad")
     : propia[usuario.rol];
+  const descargaExcel = ["admin", "trade", "supervisor", "director"].includes(usuario.rol);
 
   // Un líder con canal asignado solo ve ese canal; sin canal asignado puede elegir.
   const canalFijo = usuario.rol === "lider_canal" ? usuario.canal : null;
@@ -45,7 +46,12 @@ export default async function ReportesPage({ searchParams }: { searchParams: Par
   return (
     <>
       <Encabezado titulo={TITULOS[vista]} detalle={`Periodo del ${nombrePeriodo(actual.fecha_inicio, actual.fecha_fin)}`}>
-        <SelectorPeriodo ruta="/reportes" actual={actual} lista={lista} extra={{ vista: sp.vista, canal: sp.canal }} />
+        <div className="flex flex-wrap items-center gap-2">
+          <SelectorPeriodo ruta="/reportes" actual={actual} lista={lista} extra={{ vista: sp.vista, canal: sp.canal }} />
+          {descargaExcel && (
+            <a href={`/api/programacion/excel?p=${actual.id}`} className="boton-sec">Descargar Excel de la semana</a>
+          )}
+        </div>
       </Encabezado>
       {esAdmin && (
         <Pestanas

@@ -39,7 +39,7 @@ const MENU: Record<Rol, ItemNav[]> = {
   ],
   director: [
     { href: "/solicitudes", texto: "Solicitudes", icono: "lista" },
-    { href: "/reportes", texto: "Informe de ventas", icono: "grafico" },
+    { href: "/reportes", texto: "Informes", icono: "grafico" },
     { href: "/calendario", texto: "Programación", icono: "calendario" },
   ],
 };
