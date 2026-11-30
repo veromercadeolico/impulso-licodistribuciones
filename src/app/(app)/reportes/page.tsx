@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
+import { DegustacionInforme } from "@/components/reportes/DegustacionInforme";
 import { DesempenoCanal } from "@/components/reportes/DesempenoCanal";
 import { Efectividad } from "@/components/reportes/Efectividad";
+import { EjecucionVendedor } from "@/components/reportes/EjecucionVendedor";
 import { InformeVentas } from "@/components/reportes/InformeVentas";
 import { MisActivaciones } from "@/components/reportes/MisActivaciones";
 import { Encabezado, Pestanas, SelectorPeriodo } from "@/components/ui";
@@ -10,12 +12,14 @@ import { nombrePeriodo } from "@/lib/formato";
 import { periodoSeleccionado } from "@/lib/periodos";
 
 type Params = Promise<{ p?: string; vista?: string; canal?: string }>;
-type Vista = "efectividad" | "desempeno" | "informe" | "activaciones";
+type Vista = "efectividad" | "desempeno" | "informe" | "vendedores" | "degustacion" | "activaciones";
 
 const TITULOS: Record<Vista, string> = {
   efectividad: "Efectividad de los turnos de impulso",
   desempeno: "Desempeño de la activación por canal",
   informe: "Informe de ventas de actividades",
+  vendedores: "Ejecución de turnos por vendedor",
+  degustacion: "Degustación y obsequios",
   activaciones: "Mis activaciones",
 };
 
@@ -34,7 +38,7 @@ export default async function ReportesPage({ searchParams }: { searchParams: Par
   // Administración, supervisión y gerencia comercial pueden ver el reporte de cada rol (solo consulta).
   const esAdmin = usuario.rol === "admin" || usuario.rol === "supervisor" || usuario.rol === "director";
   const vista: Vista = esAdmin
-    ? (["efectividad", "desempeno", "informe"] as const).find((v) => v === sp.vista) ?? (usuario.rol === "director" ? "informe" : "efectividad")
+    ? (["efectividad", "desempeno", "informe", "vendedores", "degustacion"] as const).find((v) => v === sp.vista) ?? (usuario.rol === "director" ? "informe" : "efectividad")
     : propia[usuario.rol];
   const descargaExcel = ["admin", "trade", "supervisor", "director"].includes(usuario.rol);
 
@@ -60,6 +64,8 @@ export default async function ReportesPage({ searchParams }: { searchParams: Par
             { id: "efectividad", texto: "Trade Marketing", href: `/reportes?p=${actual.id}&vista=efectividad` },
             { id: "desempeno", texto: "Líderes de canal", href: `/reportes?p=${actual.id}&vista=desempeno` },
             { id: "informe", texto: "Director comercial", href: `/reportes?p=${actual.id}&vista=informe` },
+            { id: "vendedores", texto: "Por vendedor", href: `/reportes?p=${actual.id}&vista=vendedores` },
+            { id: "degustacion", texto: "Degustación", href: `/reportes?p=${actual.id}&vista=degustacion` },
           ]}
         />
       )}
@@ -78,6 +84,8 @@ export default async function ReportesPage({ searchParams }: { searchParams: Par
       {vista === "efectividad" && <Efectividad periodoId={actual.id} />}
       {vista === "desempeno" && <DesempenoCanal periodoId={actual.id} canal={canal} />}
       {vista === "informe" && <InformeVentas periodoId={actual.id} />}
+      {vista === "vendedores" && <EjecucionVendedor periodoId={actual.id} />}
+      {vista === "degustacion" && <DegustacionInforme periodoId={actual.id} />}
       {vista === "activaciones" && (
         <MisActivaciones periodoId={actual.id} vendedorId={usuario.id} publicado={actual.estado === "publicado"} />
       )}
