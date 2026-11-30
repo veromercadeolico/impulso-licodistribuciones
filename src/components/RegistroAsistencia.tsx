@@ -21,12 +21,11 @@ const pedirUbicacion = (opciones: PositionOptions) =>
 
 export type Ubicacion = { lat: number; lng: number } | null;
 
-/**
- * Intenta tomar la ubicación (primero la precisa y luego la aproximada). La ubicación ya no es obligatoria:
- * si el celular no la entrega o no da permiso, devuelve null y el registro se hace igual, sin ubicación.
- */
-export async function intentarUbicar(): Promise<Ubicacion> {
-  if (!("geolocation" in navigator)) return null;
+export type MotivoSinUbicacion = "sin_soporte" | "permiso" | "no_disponible";
+
+/** Toma la ubicación (primero la precisa y luego la aproximada) y, si no se puede, dice por qué. */
+export async function obtenerUbicacion(): Promise<{ ubicacion: Ubicacion; motivo?: MotivoSinUbicacion }> {
+  if (!("geolocation" in navigator)) return { ubicacion: null, motivo: "sin_soporte" };
   const intentos: PositionOptions[] = [
     { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 },
     { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 },
@@ -34,12 +33,25 @@ export async function intentarUbicar(): Promise<Ubicacion> {
   for (const opciones of intentos) {
     try {
       const p = await pedirUbicacion(opciones);
-      return { lat: p.coords.latitude, lng: p.coords.longitude };
+      return { ubicacion: { lat: p.coords.latitude, lng: p.coords.longitude } };
     } catch (e) {
-      if ((e as GeolocationPositionError).code === 1) return null; // Permiso negado: no tiene caso reintentar.
+      if ((e as GeolocationPositionError).code === 1) return { ubicacion: null, motivo: "permiso" }; // Permiso negado.
     }
   }
-  return null;
+  return { ubicacion: null, motivo: "no_disponible" };
+}
+
+/** Igual que obtenerUbicacion, pero solo devuelve la ubicación (null si no se pudo). */
+export async function intentarUbicar(): Promise<Ubicacion> {
+  return (await obtenerUbicacion()).ubicacion;
+}
+
+/** Explicación para la impulsadora cuando el celular no entrega la ubicación. */
+export function avisoUbicacion(motivo: MotivoSinUbicacion | undefined, nombre: string): string {
+  const pasos = "Si abriste el enlace desde WhatsApp, ábrelo en Chrome o Safari.";
+  if (motivo === "permiso") return `Para registrar tu ${nombre} debes permitir la ubicación. Activa la ubicación del celular, dale permiso a la página cuando lo pida y vuelve a tocar "Registrar ${nombre}". ${pasos}`;
+  if (motivo === "sin_soporte") return `Este navegador no entrega la ubicación y es obligatoria para registrar tu ${nombre}. ${pasos}`;
+  return `No pudimos obtener tu ubicación y es obligatoria para registrar tu ${nombre}. Activa la ubicación (GPS) del celular, sal a un lugar con mejor señal si es necesario y vuelve a intentarlo. ${pasos}`;
 }
 
 export function RegistroAsistencia({ turnoId, tipo }: { turnoId: string; tipo: "entrada" | "salida" }) {
@@ -65,14 +77,16 @@ export function RegistroAsistencia({ turnoId, tipo }: { turnoId: string; tipo: "
     if (!foto) return;
     iniciar(async () => {
       setMensaje("Obteniendo tu ubicación…");
-      const ubicacion = await intentarUbicar();
+      // La ubicación es obligatoria: sin ella no se envía el registro y se explica cómo activarla.
+      const { ubicacion, motivo } = await obtenerUbicacion();
+      if (!ubicacion) return setMensaje(avisoUbicacion(motivo, nombre));
       setMensaje("Enviando…");
       const r = await registrarAsistencia({
         turnoId,
         tipo,
         fotoBase64: foto.split(",")[1],
-        lat: ubicacion?.lat ?? null,
-        lng: ubicacion?.lng ?? null,
+        lat: ubicacion.lat,
+        lng: ubicacion.lng,
       });
       if (r.error) return setMensaje(r.error);
       setMensaje("");
