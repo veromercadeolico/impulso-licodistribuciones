@@ -27,6 +27,7 @@ const ICONOS_CANAL: Record<string, NombreIcono> = {
   MAYORISTAS: "camion",
   EVENTOS: "estrella",
   FIESTAS: "bandera",
+  PUNTO_PROPIO: "tienda",
 };
 
 function Categoria({ href, activo, icono, children }: { href: string; activo: boolean; icono: NombreIcono; children: React.ReactNode }) {

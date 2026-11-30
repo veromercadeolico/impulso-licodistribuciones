@@ -206,6 +206,7 @@ export const DEGUSTACION_POR_CANAL: Record<string, { presentacion: string; canti
   MAYORISTAS: { presentacion: "Media", cantidad: 1 },
   EVENTOS: { presentacion: "Botella", cantidad: 3 },
   FIESTAS: { presentacion: "Botella", cantidad: 3 },
+  PUNTO_PROPIO: { presentacion: "Botella", cantidad: 1 },
 };
 
 /** Consumo en la noche (desde las 6 PM) siempre empieza a las 9:00 PM y va hasta las 12:30 AM. */

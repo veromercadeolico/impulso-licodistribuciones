@@ -12,12 +12,16 @@ export default async function NuevaSolicitudPage({ searchParams }: { searchParam
   const usuario = await exigirRol("vendedor", "trade");
   const { error, ok } = await searchParams;
   const esTrade = usuario.rol === "trade";
-  const [canales, marcas, puntos] = await Promise.all([
+  const [canales, marcas, puntos, vendedores] = await Promise.all([
     sql`SELECT codigo, nombre FROM canales ORDER BY orden`,
     sql`SELECT codigo, nombre, uniforme FROM marcas
       ORDER BY array_position(ARRAY['AA','ESE','RVC','CARTA_ORO','JUAN_CRUZ','CHEERS'], codigo), nombre`,
     sql`SELECT DISTINCT nombre FROM puntos ORDER BY nombre`,
+    esTrade ? sql`SELECT id, nombre, canal FROM usuarios WHERE rol = 'vendedor' AND activo ORDER BY nombre` : Promise.resolve([]),
   ]);
+  // Vendedores agrupados por canal, para que Trade Marketing elija a nombre de quién queda la solicitud.
+  const grupos = [...canales.map((c) => ({ nombre: c.nombre, lista: vendedores.filter((v) => v.canal === c.codigo) })),
+    { nombre: "Sin canal", lista: vendedores.filter((v) => !canales.some((c) => c.codigo === v.canal)) }].filter((g) => g.lista.length);
 
   return (
     <div className="mx-auto max-w-xl">
@@ -60,6 +64,22 @@ export default async function NuevaSolicitudPage({ searchParams }: { searchParam
               ))}
             </select>
           </div>
+          {esTrade && (
+            <div>
+              <label htmlFor="vendedor" className="etiqueta">Vendedor</label>
+              <select id="vendedor" name="vendedor" defaultValue="" className="campo">
+                <option value="">Trade Marketing (evento, sin vendedor)</option>
+                {grupos.map((g) => (
+                  <optgroup key={g.nombre} label={g.nombre}>
+                    {g.lista.map((v) => <option key={v.id} value={v.id}>{v.nombre}</option>)}
+                  </optgroup>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-suave">
+                Elige el vendedor dueño del punto: la solicitud queda a su nombre, le llegan los avisos y cuenta en sus informes. Si es un evento de Trade Marketing, déjalo así.
+              </p>
+            </div>
+          )}
           <fieldset className="min-w-0">
             <legend className="etiqueta">Marcas a activar</legend>
             <p className="mb-2 text-xs text-suave">

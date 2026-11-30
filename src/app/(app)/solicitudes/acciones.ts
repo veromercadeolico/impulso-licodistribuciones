@@ -51,13 +51,25 @@ export async function crearSolicitud(datos: FormData) {
   const validas = await sql`SELECT codigo FROM marcas WHERE codigo = ANY(${marcas})`;
   if (validas.length !== marcas.length) error("Alguna de las marcas no es válida.");
 
+  // Trade Marketing puede crear la solicitud a nombre del vendedor dueño del punto, para que cuente en sus informes.
+  // Sin vendedor, queda a nombre de quien la crea (eventos de Trade Marketing).
+  const esTrade = usuario.rol === "trade";
+  let duenoId = usuario.id;
+  const vendedorElegido = esTrade ? texto("vendedor", 40) : "";
+  if (vendedorElegido) {
+    if (!/^[0-9a-f-]{36}$/.test(vendedorElegido)) error("El vendedor no es válido.");
+    const [vendedor] = await sql`SELECT id FROM usuarios WHERE id = ${vendedorElegido} AND rol = 'vendedor' AND activo`;
+    if (!vendedor) error("El vendedor no es válido o ya no está activo.");
+    duenoId = vendedor.id;
+  }
+
   const [punto] = await sql`INSERT INTO puntos (nombre, municipio, direccion)
     VALUES (${lugar}, ${municipio}, ${direccion})
     ON CONFLICT (lower(nombre), lower(municipio)) DO UPDATE SET direccion = COALESCE(EXCLUDED.direccion, puntos.direccion)
     RETURNING id`;
   const periodo = await asegurarPeriodo(fecha);
   // Evita solicitudes repetidas (por ejemplo, al tocar el botón varias veces): misma persona, lugar, fecha, hora y marca.
-  const yaEnviadas = await sql`SELECT DISTINCT marca FROM solicitudes WHERE vendedor_id = ${usuario.id} AND punto_id = ${punto.id}
+  const yaEnviadas = await sql`SELECT DISTINCT marca FROM solicitudes WHERE vendedor_id = ${duenoId} AND punto_id = ${punto.id}
     AND fecha = ${fecha} AND hora = ${hora} AND marca = ANY(${marcas}) AND estado <> 'rechazada'`;
   if (yaEnviadas.length === marcas.length) {
     redirect(`${usuario.rol === "trade" ? "/programacion" : "/solicitudes"}?p=${periodo.id}&ok=${encodeURIComponent("Esta solicitud ya estaba enviada (mismo lugar, fecha, hora y marcas). No se repitió.")}`);
@@ -66,7 +78,6 @@ export async function crearSolicitud(datos: FormData) {
     error(`Ya enviaste una solicitud igual para ${yaEnviadas.map((m) => m.marca).join(", ")} en este lugar, fecha y hora. Quita esa marca o, si necesitas más impulsadoras, escríbele a Trade Marketing.`);
   }
   // Trade Marketing arma la programación: sus solicitudes nunca son extemporáneas.
-  const esTrade = usuario.rol === "trade";
   const extemporanea = !esTrade && `${ahoraBogota()}:00` > periodo.limite_solicitudes.slice(0, 19);
   // Una solicitud por impulsadora: cada marca se repite tantas veces como impulsadoras pidieron (1 a 6).
   // El grupo las mantiene unidas.
@@ -76,7 +87,7 @@ export async function crearSolicitud(datos: FormData) {
   await sql.transaction(
     unidades.map(
       (marca) => sql`INSERT INTO solicitudes (periodo_id, vendedor_id, canal, fecha, hora, marca, punto_id, notas, obsequios, prioridad, extemporanea, grupo, servicio, degustacion_pedida)
-        VALUES (${periodo.id}, ${usuario.id}, ${canal}, ${fecha}, ${hora}, ${marca}, ${punto.id}, ${notas}, ${obsequios}, ${prioridad}, ${extemporanea}, ${grupo}, ${servicio}, ${degustacionPorMarca.get(marca) ?? null}::jsonb)`,
+        VALUES (${periodo.id}, ${duenoId}, ${canal}, ${fecha}, ${hora}, ${marca}, ${punto.id}, ${notas}, ${obsequios}, ${prioridad}, ${extemporanea}, ${grupo}, ${servicio}, ${degustacionPorMarca.get(marca) ?? null}::jsonb)`,
     ),
   );
 

@@ -34,7 +34,7 @@ export const COLOR_UNIFORME: Record<string, string> = { AA: NARANJA, ESE: "FF2F5
 const DIAS = ["DOMINGO", "LUNES", "MARTES", "MIERCOLES", "JUEVES", "VIERNES", "SABADO"];
 const MESES = ["ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO", "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"];
 /** Orden de los canales dentro de cada día, como en la plantilla. */
-const ORDEN_CANAL = ["SUPERMERCADOS", "TAT", "MAYORISTAS", "EVENTOS", "CONSUMO", "FIESTAS"];
+const ORDEN_CANAL = ["SUPERMERCADOS", "TAT", "MAYORISTAS", "EVENTOS", "CONSUMO", "FIESTAS", "PUNTO_PROPIO"];
 const NOMBRE_CANAL: Record<string, string> = {
   SUPERMERCADOS: "SUPERMERCADOS",
   TAT: "TAT",
@@ -42,6 +42,7 @@ const NOMBRE_CANAL: Record<string, string> = {
   EVENTOS: "EVENTOS",
   CONSUMO: "CONSUMO",
   FIESTAS: "FIESTAS PATRONALES",
+  PUNTO_PROPIO: "PUNTO DE VENTA PROPIO",
 };
 const NOMBRE_EJECUCION: Record<string, string> = { ...NOMBRE_CANAL, EVENTOS: "ACTIVACIONES-EVENTOS" };
 const ORDEN_MUNICIPIO = ["ARMENIA", "MONTENEGRO", "LA TEBAIDA", "QUIMBAYA", "CALARCA"];
@@ -340,7 +341,7 @@ function hojaEjecucion(libro: ExcelJS.Workbook, canales: CanalExcel[]) {
     x.border = borde;
   };
   const ordenados = ORDEN_CANAL.map((c) => canales.find((x) => x.codigo === c)).filter(Boolean) as CanalExcel[];
-  const orden = ["SUPERMERCADOS", "TAT", "CONSUMO", "MAYORISTAS", "EVENTOS", "FIESTAS"]
+  const orden = ["SUPERMERCADOS", "TAT", "CONSUMO", "MAYORISTAS", "EVENTOS", "FIESTAS", "PUNTO_PROPIO"]
     .map((c) => ordenados.find((x) => x.codigo === c))
     .filter(Boolean) as CanalExcel[];
 
