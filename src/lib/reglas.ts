@@ -209,23 +209,36 @@ export const DEGUSTACION_POR_CANAL: Record<string, { presentacion: string; canti
   PUNTO_PROPIO: { presentacion: "Botella", cantidad: 1 },
 };
 
-/** Consumo en la noche (desde las 6 PM) siempre empieza a las 9:00 PM y va hasta las 12:30 AM. */
+/**
+ * Consumo en la noche (desde las 6 PM): en Armenia empieza a las 9:00 PM (hasta las 12:30 AM); en los demás
+ * municipios a las 8:30 PM, salvo el domingo, que se respeta la hora pedida (por ejemplo 7:00 PM).
+ * Siempre cuenta como un turno completo (3 h 30 = 1 turno de 4 horas).
+ */
 export const HORA_CONSUMO_NOCHE = "21:00";
+export const HORA_CONSUMO_NOCHE_FUERA = "20:30";
 /**
  * Supermercados pedidos de 4:00 a 8:00 PM pasan a 3:30 a 7:30 PM, para que la misma impulsadora alcance el
  * turno de la noche de las 9:00 PM con 1 h 30 de descanso. Las demás horas de Supermercados no cambian.
  */
 export const HORA_SUPERMERCADOS_TARDE = "15:30";
-export function horaSegunCanal(canal: string, hora: string): string {
+export function horaSegunCanal(canal: string, hora: string, municipio?: string | null, fecha?: string | null): string {
   if (!/^\d{2}:\d{2}$/.test(hora)) return hora;
-  if (canal === "CONSUMO" && hora >= "18:00") return HORA_CONSUMO_NOCHE;
+  if (canal === "CONSUMO") {
+    // Consumo no se hace en la mañana: una hora entre 6:00 y 11:59 AM es un error de a. m./p. m. y se pasa a la noche.
+    if (hora >= "06:00" && hora < "12:00") hora = `${String(Number(hora.slice(0, 2)) + 12).padStart(2, "0")}${hora.slice(2)}`;
+    if (hora >= "18:00") {
+      if (!municipio || municipio === "ARMENIA") return HORA_CONSUMO_NOCHE;
+      const domingo = !!fecha && new Date(`${fecha.slice(0, 10)}T12:00:00Z`).getUTCDay() === 0;
+      return domingo ? hora : HORA_CONSUMO_NOCHE_FUERA;
+    }
+  }
   if (canal === "SUPERMERCADOS" && hora === "16:00") return HORA_SUPERMERCADOS_TARDE;
   return hora;
 }
 /** Consumo en la tarde (antes de las 6 PM) es poco común: Trade Marketing debe confirmarla antes de aprobar. */
 export const esConsumoTarde = (canal: string, hora: string) => canal === "CONSUMO" && hora.slice(0, 5) < "18:00";
 /** Turnos con hora fija que no se corren media hora: Consumo en la noche y Supermercados en la tarde. */
-const horaFija = (s: { canal?: string; inicio: string }) => !!s.canal && horaSegunCanal(s.canal, s.inicio.slice(11, 16)) === s.inicio.slice(11, 16) && (
+const horaFija = (s: { canal?: string; inicio: string; municipio?: string | null }) => !!s.canal && horaSegunCanal(s.canal, s.inicio.slice(11, 16), s.municipio, s.inicio) === s.inicio.slice(11, 16) && (
   (s.canal === "CONSUMO" && franjaDe(s.inicio) === "noche") || (s.canal === "SUPERMERCADOS" && s.inicio.slice(11, 16) === HORA_SUPERMERCADOS_TARDE));
 
 /** Cuánto se puede correr un turno para cubrirlo cuando nadie tiene la hora y media libre. */

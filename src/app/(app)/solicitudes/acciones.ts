@@ -19,8 +19,8 @@ export async function crearSolicitud(datos: FormData) {
   const canal = texto("canal", 20);
   const fecha = texto("fecha", 10);
   const horaPedida = texto("hora", 5);
-  // Consumo en la noche siempre es de 9:00 PM a 1:00 AM.
-  const hora = horaSegunCanal(canal, horaPedida);
+  // Consumo en la noche: 9:00 PM en Armenia y 8:30 PM en los demás municipios (ver horaSegunCanal).
+  const hora = horaSegunCanal(canal, horaPedida, texto("municipio", 40), fecha);
   const marcas = [...new Set(datos.getAll("marca").map(String))];
   const lugar = texto("lugar", 120);
   const direccion = texto("direccion", 160) || null;

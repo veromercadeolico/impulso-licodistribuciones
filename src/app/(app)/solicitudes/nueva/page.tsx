@@ -52,7 +52,7 @@ export default async function NuevaSolicitudPage({ searchParams }: { searchParam
             <div>
               <label htmlFor="hora" className="etiqueta">Hora de inicio</label>
               <input id="hora" name="hora" type="time" className="campo" required />
-              <p className="mt-1 text-xs text-suave">Consumo en la noche: siempre de 9:00 PM a 12:30 AM. Supermercados de 4:00 a 8:00 PM pasa a 3:30 a 7:30 PM.</p>
+              <p className="mt-1 text-xs text-suave">Consumo en la noche: en Armenia de 9:00 PM a 12:30 AM; en los demás municipios de 8:30 PM a 12:00 AM (el domingo, a la hora que pidas). Una hora de la mañana en Consumo se toma como de la noche. Supermercados de 4:00 a 8:00 PM pasa a 3:30 a 7:30 PM.</p>
             </div>
           </div>
           <div>

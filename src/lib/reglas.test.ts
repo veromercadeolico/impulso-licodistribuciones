@@ -214,12 +214,23 @@ test("si nadie tiene la hora y media libre, la propuesta corre el turno media ho
   assert.deepEqual(r.sinCobertura, []);
 });
 
-test("Consumo en la noche siempre queda a las 9:00 PM; la tarde y otros canales no cambian", async () => {
+test("Consumo en la noche: 9:00 PM en Armenia y 8:30 PM fuera; la tarde y otros canales no cambian", async () => {
   const { horaSegunCanal } = await import("./reglas.ts");
   assert.equal(horaSegunCanal("CONSUMO", "20:00"), "21:00");
-  assert.equal(horaSegunCanal("CONSUMO", "20:30"), "21:00");
+  assert.equal(horaSegunCanal("CONSUMO", "20:30", "ARMENIA", "2026-12-05"), "21:00");
+  assert.equal(horaSegunCanal("CONSUMO", "21:00", "MONTENEGRO", "2026-12-05"), "20:30");
+  assert.equal(horaSegunCanal("CONSUMO", "19:00", "MONTENEGRO", "2026-12-06"), "19:00");
   assert.equal(horaSegunCanal("CONSUMO", "12:00"), "12:00");
+  assert.equal(horaSegunCanal("CONSUMO", "14:00", "ARMENIA", "2026-12-05"), "14:00");
   assert.equal(horaSegunCanal("TAT", "20:00"), "20:00");
+});
+
+test("Consumo con hora de la mañana se toma como de la noche (error de a. m./p. m.)", async () => {
+  const { horaSegunCanal } = await import("./reglas.ts");
+  assert.equal(horaSegunCanal("CONSUMO", "08:30", "ARMENIA", "2026-12-05"), "21:00");
+  assert.equal(horaSegunCanal("CONSUMO", "08:00", "QUIMBAYA", "2026-12-05"), "20:30");
+  assert.equal(horaSegunCanal("CONSUMO", "07:00", "MONTENEGRO", "2026-12-06"), "19:00");
+  assert.equal(horaSegunCanal("TAT", "08:30"), "08:30");
 });
 
 test("reconoce Consumo en la tarde para pedir confirmación", async () => {
