@@ -374,16 +374,19 @@ export function cajas(cantidad: number, unidadesPorCaja: number): number {
   return cantidad / unidadesPorCaja;
 }
 
-/** El periodo va de jueves a miércoles; las solicitudes cierran el miércoles anterior a las 12:00 PM. */
+/**
+ * Desde diciembre de 2026 el periodo va de martes a lunes (1 al 7 de diciembre, 8 al 14…) y las solicitudes
+ * cierran el jueves anterior a las 12:00 PM. Los periodos anteriores (jueves a miércoles) ya están guardados.
+ */
 export function periodoDeFecha(fecha: string): { inicio: string; fin: string; limite: string } {
   const base = Date.parse(`${fecha}T00:00:00Z`);
   const dia = new Date(base).getUTCDay();
-  const desdeJueves = (dia - 4 + 7) % 7;
-  const inicio = base - desdeJueves * 86400000;
+  const desdeMartes = (dia - 2 + 7) % 7;
+  const inicio = base - desdeMartes * 86400000;
   const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
   return {
     inicio: iso(inicio),
     fin: iso(inicio + 6 * 86400000),
-    limite: `${iso(inicio - 86400000)} 12:00:00`,
+    limite: `${iso(inicio - 5 * 86400000)} 12:00:00`,
   };
 }

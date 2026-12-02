@@ -159,11 +159,12 @@ test("mide la distancia entre dos coordenadas", () => {
   assert.ok(d > 90 && d < 110, `distancia ${d}`);
 });
 
-test("el periodo va de jueves a miércoles y cierra el miércoles anterior al mediodía", () => {
-  const esperado = { inicio: "2026-11-19", fin: "2026-11-25", limite: "2026-11-18 12:00:00" };
-  assert.deepEqual(periodoDeFecha("2026-11-19"), esperado);
-  assert.deepEqual(periodoDeFecha("2026-11-22"), esperado);
-  assert.deepEqual(periodoDeFecha("2026-11-25"), esperado);
+test("el periodo va de martes a lunes y cierra el jueves anterior al mediodía", () => {
+  const esperado = { inicio: "2026-12-08", fin: "2026-12-14", limite: "2026-12-03 12:00:00" };
+  assert.deepEqual(periodoDeFecha("2026-12-08"), esperado);
+  assert.deepEqual(periodoDeFecha("2026-12-11"), esperado);
+  assert.deepEqual(periodoDeFecha("2026-12-14"), esperado);
+  assert.deepEqual(periodoDeFecha("2026-12-01"), { inicio: "2026-12-01", fin: "2026-12-07", limite: "2026-11-26 12:00:00" });
 });
 
 test("la propuesta reparte: primero 3 por canal y jornada, y lo que sobra se reparte después", () => {

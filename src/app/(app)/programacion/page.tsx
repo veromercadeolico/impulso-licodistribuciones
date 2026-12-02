@@ -29,7 +29,7 @@ import {
 } from "./acciones";
 import { PestanasProgramacion } from "./pestanas";
 
-type Params = Promise<{ p?: string; ok?: string; error?: string; s?: string }>;
+type Params = Promise<{ p?: string; ok?: string; error?: string; s?: string; orden?: string }>;
 
 /** Para Supervisión, el formulario de cambios queda oculto detrás del botón "Modificar". */
 function ModoEdicion({ supervision, abierto, children }: { supervision: boolean; abierto: boolean; children: React.ReactNode }) {
@@ -110,9 +110,11 @@ export default async function ProgramacionPage({ searchParams }: { searchParams:
   const comentarios = await comentariosDeSemana(actual.id);
 
   const disponibles =new Set(disponibilidad.map((d) => `${d.impulsadora_id}|${d.fecha}|${d.franja}`));
-  const orden = ordenarSolicitudes(
-    solicitudes.map((s) => ({ ...s, prioridad: s.prioridad as number | null, creadoEn: s.creado_orden as string })),
-  );
+  // Por relevancia (la de siempre) o en el orden en que llegaron las solicitudes.
+  const porLlegada = sp.orden === "llegada";
+  const orden = porLlegada
+    ? [...solicitudes].sort((a, b) => String(a.creado_orden).localeCompare(String(b.creado_orden)))
+    : ordenarSolicitudes(solicitudes.map((s) => ({ ...s, prioridad: s.prioridad as number | null, creadoEn: s.creado_orden as string })));
   const pendientes = solicitudes.filter((s) => s.estado === "pendiente").length;
   const asignadas = solicitudes.filter((s) => s.turno_id).length;
   const conDisponibilidad = new Set(disponibilidad.map((d) => d.impulsadora_id)).size;
@@ -306,7 +308,15 @@ export default async function ProgramacionPage({ searchParams }: { searchParams:
         </Tarjeta>
       </div>
 
-      <h2 className="titulo mb-4 text-base">Solicitudes por orden de relevancia</h2>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="titulo text-base">{porLlegada ? "Solicitudes en orden de llegada" : "Solicitudes por orden de relevancia"}</h2>
+        <div className="flex gap-1 text-sm" role="group" aria-label="Orden de las solicitudes">
+          <a href={`/programacion?p=${actual.id}`} aria-current={!porLlegada ? "true" : undefined}
+            className={`rounded-full px-3 py-1.5 font-semibold ${!porLlegada ? "bg-tinta text-fondo" : "border border-borde"}`}>Por relevancia</a>
+          <a href={`/programacion?p=${actual.id}&orden=llegada`} aria-current={porLlegada ? "true" : undefined}
+            className={`rounded-full px-3 py-1.5 font-semibold ${porLlegada ? "bg-tinta text-fondo" : "border border-borde"}`}>Por llegada</a>
+        </div>
+      </div>
       {orden.length === 0 && <Vacio>Todavía no hay solicitudes para este periodo.</Vacio>}
       {orden.length > 0 && (
         <FiltroSolicitudes
