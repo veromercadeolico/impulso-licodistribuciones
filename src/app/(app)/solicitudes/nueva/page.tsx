@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BotonEnviar } from "@/components/BotonEnviar";
+import { BotonSolicitud, FormularioSolicitud } from "@/components/FormularioSolicitud";
 import { Avisos, Encabezado, Tarjeta, Uniforme } from "@/components/ui";
 import { exigirRol } from "@/lib/auth";
 import { sql } from "@/lib/db";
@@ -28,7 +28,7 @@ export default async function NuevaSolicitudPage({ searchParams }: { searchParam
       <Encabezado titulo="Nueva solicitud" detalle="Impulso o bartender. La fecha y hora de envío se guardan automáticamente." />
       <Avisos ok={ok} error={error} />
       <Tarjeta>
-        <form action={crearSolicitud} className="space-y-5">
+        <FormularioSolicitud key={ok ?? "nueva"} accion={crearSolicitud} className="space-y-5">
           <fieldset>
             <legend className="etiqueta">Tipo de servicio</legend>
             <div className="grid grid-cols-2 gap-2">
@@ -162,14 +162,14 @@ export default async function NuevaSolicitudPage({ searchParams }: { searchParam
             <Link href={esTrade ? "/programacion" : "/solicitudes"} className="boton-sec">Cancelar</Link>
             {esTrade ? (
               <>
-                <BotonEnviar name="despues" value="otra" className="boton-sec">Enviar y crear otra</BotonEnviar>
-                <BotonEnviar name="despues" value="programacion">Enviar y ver programación</BotonEnviar>
+                <BotonSolicitud name="despues" value="otra" className="boton-sec">Enviar y crear otra</BotonSolicitud>
+                <BotonSolicitud name="despues" value="programacion">Enviar y ver programación</BotonSolicitud>
               </>
             ) : (
-              <BotonEnviar>Enviar solicitud</BotonEnviar>
+              <BotonSolicitud>Enviar solicitud</BotonSolicitud>
             )}
           </div>
-        </form>
+        </FormularioSolicitud>
       </Tarjeta>
     </div>
   );

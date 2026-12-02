@@ -11,9 +11,23 @@ import { escapar, notificar } from "@/lib/notificar";
 import { asegurarPeriodo } from "@/lib/periodos";
 import { esConsumoTarde, horaSegunCanal } from "@/lib/reglas";
 
-const error = (m: string): never => redirect(`/solicitudes/nueva?error=${encodeURIComponent(m)}`);
+/** Error de validación de la solicitud: se muestra en el formulario sin recargar, para no perder lo escrito. */
+class ErrorSolicitud extends Error {}
+const error = (m: string): never => {
+  throw new ErrorSolicitud(m);
+};
 
-export async function crearSolicitud(datos: FormData) {
+/** Crea la solicitud. Si algo falta devuelve el aviso y el formulario conserva lo escrito. */
+export async function crearSolicitud(datos: FormData): Promise<{ error: string } | undefined> {
+  try {
+    await guardarSolicitud(datos);
+  } catch (e) {
+    if (e instanceof ErrorSolicitud) return { error: e.message };
+    throw e; // incluye las redirecciones de Next al terminar bien
+  }
+}
+
+async function guardarSolicitud(datos: FormData) {
   const usuario = await exigirRol("vendedor", "trade");
   const texto = (k: string, max: number) => String(datos.get(k) ?? "").trim().replace(/\s+/g, " ").slice(0, max);
   const canal = texto("canal", 20);
@@ -31,12 +45,17 @@ export async function crearSolicitud(datos: FormData) {
   const servicio = String(datos.get("servicio") ?? "impulso");
   // Degustación que pide el vendedor (opcional), por marca y por impulsadora: cantidad y presentación.
   const degustacionPorMarca = new Map<string, string | null>();
+  const nombresMarca = new Map(
+    marcas.length ? (await sql`SELECT codigo, nombre FROM marcas WHERE codigo = ANY(${marcas})`).map((m) => [m.codigo as string, m.nombre as string]) : [],
+  );
   for (const m of marcas) {
+    const nombre = nombresMarca.get(m) ?? m;
     const cantidad = Number(datos.get(`deg_cant_${m}`)) || 0;
     const presentacion = texto(`deg_pres_${m}`, 20);
-    if ((cantidad && !presentacion) || (!cantidad && presentacion)) error("Para la degustación de cada marca indica la cantidad y la presentación, o deja las dos vacías.");
-    if (cantidad && (cantidad < 1 || cantidad > 20 || !Number.isInteger(cantidad))) error("La cantidad de degustación debe estar entre 1 y 20.");
-    if (presentacion && !PRESENTACIONES.includes(presentacion)) error("La presentación de la degustación no es válida.");
+    if (cantidad && !presentacion) error(`En ${nombre} escribiste ${cantidad} en Degustación pero falta elegir la Presentación. Elígela o borra la cantidad.`);
+    if (!cantidad && presentacion) error(`En ${nombre} elegiste la presentación ${presentacion} pero falta la cantidad de Degustación. Escríbela o deja la presentación en "Selecciona".`);
+    if (cantidad && (cantidad < 1 || cantidad > 20 || !Number.isInteger(cantidad))) error(`En ${nombre} la cantidad de degustación debe estar entre 1 y 20.`);
+    if (presentacion && !PRESENTACIONES.includes(presentacion)) error(`En ${nombre} la presentación de la degustación no es válida.`);
     degustacionPorMarca.set(m, cantidad ? JSON.stringify({ presentacion, cantidad }) : null);
   }
   if (!SERVICIOS[servicio]) error("Elige el tipo de servicio: Impulso o Bartender.");
@@ -105,7 +124,7 @@ export async function crearSolicitud(datos: FormData) {
   if (esTrade) {
     // Trade va sumando solicitudes y las ve consolidadas en Programación.
     const msg = unidades.length > 1 ? `Se agregaron ${unidades.length} solicitudes a la programación, una por impulsadora.` : "Solicitud agregada a la programación.";
-    if (datos.get("despues") === "otra") redirect(`/solicitudes/nueva?ok=${encodeURIComponent(msg)}`);
+    if (datos.get("despues") === "otra") redirect(`/solicitudes/nueva?ok=${encodeURIComponent(`${msg} (${ahoraBogota().slice(11, 16)})`)}`);
     redirect(`/programacion?p=${periodo.id}&ok=${encodeURIComponent(msg)}`);
   }
   const aviso = extemporanea
