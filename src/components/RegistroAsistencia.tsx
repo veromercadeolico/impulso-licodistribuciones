@@ -77,16 +77,15 @@ export function RegistroAsistencia({ turnoId, tipo }: { turnoId: string; tipo: "
     if (!foto) return;
     iniciar(async () => {
       setMensaje("Obteniendo tu ubicación…");
-      // La ubicación es obligatoria: sin ella no se envía el registro y se explica cómo activarla.
-      const { ubicacion, motivo } = await obtenerUbicacion();
-      if (!ubicacion) return setMensaje(avisoUbicacion(motivo, nombre));
+      // La ubicación es opcional: si el celular no la entrega, el registro se hace igual, sin ubicación.
+      const { ubicacion } = await obtenerUbicacion();
       setMensaje("Enviando…");
       const r = await registrarAsistencia({
         turnoId,
         tipo,
         fotoBase64: foto.split(",")[1],
-        lat: ubicacion.lat,
-        lng: ubicacion.lng,
+        lat: ubicacion?.lat ?? null,
+        lng: ubicacion?.lng ?? null,
       });
       if (r.error) return setMensaje(r.error);
       setMensaje("");

@@ -32,9 +32,8 @@ export async function registrarAsistencia(entrada: {
   const { turnoId, tipo, fotoBase64, lat, lng } = entrada;
   if (tipo !== "entrada" && tipo !== "salida") return { error: "Registro no válido." };
   if (!fotoBase64 || fotoBase64.length > MAX_FOTO_BASE64) return { error: "La foto no es válida o es muy pesada." };
-  // La ubicación es obligatoria para registrar la entrada y la salida de un turno de impulso.
+  // La ubicación es opcional (decisión de Trade Marketing, 2 dic 2026): sin ella se registra igual y sale "Sin ubicación".
   const conUbicacion = Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat as number) <= 90 && Math.abs(lng as number) <= 180;
-  if (!conUbicacion) return { error: `Debes activar la ubicación del celular para registrar tu ${tipo}. Si abriste el enlace desde WhatsApp, ábrelo en Chrome o Safari.` };
   const latitud = conUbicacion ? lat : null;
   const longitud = conUbicacion ? lng : null;
 
