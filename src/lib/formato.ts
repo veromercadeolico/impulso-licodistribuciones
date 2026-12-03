@@ -90,6 +90,11 @@ export const MUNICIPIOS = [
 ];
 
 export const PRESENTACIONES = ["Media", "Botella", "Litro", "Tetra", "Cuarto", "Shot", "Coctel"];
+/** Referencias que siempre aparecen en el inventario de oficina, aunque esa semana no se hayan asignado. */
+export const ITEMS_OFICINA: { marca: string; presentacion: string }[] = [
+  { marca: "RVC", presentacion: "Cuarto" },
+  { marca: "ESE", presentacion: "Cuarto" },
+];
 export const PRIORIDADES: Record<number, string> = { 1: "Alta", 2: "Media", 3: "Baja" };
 
 /** Subperfiles del equipo: en qué área trabaja cada persona. */

@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { hora } from "./formato";
+import { hora, ITEMS_OFICINA } from "./formato";
 import { FILA_DATOS_LICO, FUENTE_TITULO, hojaLico, LICO, ponerSello } from "./marcaExcel";
 import { auxiliosAlimentacion, CUARTOS_POR_ANCHETA, extraerObsequios } from "./obsequios";
 import { aMinutos, DESCANSO_MINIMO_MIN } from "./reglas";
@@ -492,6 +492,8 @@ function consolidadoPedido(hoja: ExcelJS.Worksheet, deg: DegustacionExcel[], ofi
     g.turnos.add(d.turno_id);
     g.cantidad += d.asignado;
   }
+  // Cuartos de RVC y de Esencial siempre van, aunque no se hayan asignado, para llevar el inventario de oficina.
+  for (const i of ITEMS_OFICINA) grupo(i.marca, i.presentacion);
   // Las anchetas llevan cuartos de Esencial: se suman a la misma fila para restar una sola vez lo de la oficina.
   if (anchetas) grupo("ESE", "Cuarto").usos.add("Anchetas");
   const filas: FilaPedido[] = [...grupos.values()]
@@ -501,7 +503,7 @@ function consolidadoPedido(hoja: ExcelJS.Worksheet, deg: DegustacionExcel[], ofi
       return {
         marca: NOMBRE_MARCA[g.marca] ?? g.marca,
         referencia: NOMBRE_PRESENTACION[g.presentacion] ?? g.presentacion,
-        uso: [...g.usos].join(" y "),
+        uso: [...g.usos].join(" y ") || "Solo inventario",
         turnos: g.turnos.size + (conAnchetas ? anchetas.solicitudes : 0),
         cantidad: conAnchetas ? { formula: `${g.cantidad}+${anchetas.formula}` } : g.cantidad,
         oficina: oficina.get(`${g.marca}|${g.presentacion}`) ?? 0,

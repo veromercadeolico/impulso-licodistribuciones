@@ -1,7 +1,7 @@
 import { Avisos, Encabezado, SelectorPeriodo, Tarjeta, Uniforme, Vacio } from "@/components/ui";
 import { exigirRol } from "@/lib/auth";
 import { sql } from "@/lib/db";
-import { fechaCorta, horario, PRESENTACIONES } from "@/lib/formato";
+import { fechaCorta, horario, ITEMS_OFICINA, PRESENTACIONES } from "@/lib/formato";
 import { periodoSeleccionado } from "@/lib/periodos";
 import { asignarDegustacion, guardarOficina, quitarDegustacion } from "../acciones";
 import { PestanasProgramacion } from "../pestanas";
@@ -20,12 +20,17 @@ export default async function DegustacionPage({ searchParams }: { searchParams: 
     sql`SELECT d.id, d.turno_id, d.marca, d.presentacion, d.tipo, d.asignado, d.usado, d.sobrante
       FROM degustacion d JOIN turnos t ON t.id = d.turno_id
       WHERE t.periodo_id = ${actual.id} AND NOT t.cancelado ORDER BY d.marca, d.presentacion`,
-    sql`SELECT x.marca, x.presentacion, string_agg(DISTINCT x.tipo, ',') AS tipos, sum(x.asignado)::int AS asignado, sum(x.usado)::int AS usado,
-        sum(x.sobrante)::int AS sobrante, COALESCE(max(o.cantidad), 0)::int AS oficina
-      FROM (SELECT d.* FROM degustacion d JOIN turnos t ON t.id = d.turno_id
-            WHERE t.periodo_id = ${actual.id} AND NOT t.cancelado) x
-      LEFT JOIN inventario_oficina o ON o.periodo_id = ${actual.id} AND o.marca = x.marca AND o.presentacion = x.presentacion
-      GROUP BY x.marca, x.presentacion ORDER BY x.marca, x.presentacion`,
+    // Lo asignado en los turnos, más las referencias fijas de oficina (cuartos de RVC y de Esencial) y lo que ya se guardó en oficina.
+    sql`WITH x AS (SELECT d.* FROM degustacion d JOIN turnos t ON t.id = d.turno_id WHERE t.periodo_id = ${actual.id} AND NOT t.cancelado),
+        claves AS (SELECT marca, presentacion FROM x
+          UNION SELECT f.marca, f.presentacion FROM jsonb_to_recordset(${JSON.stringify(ITEMS_OFICINA)}::jsonb) AS f(marca text, presentacion text)
+          UNION SELECT marca, presentacion FROM inventario_oficina WHERE periodo_id = ${actual.id})
+      SELECT k.marca, k.presentacion, string_agg(DISTINCT x.tipo, ',') AS tipos, COALESCE(sum(x.asignado), 0)::int AS asignado,
+        sum(x.usado)::int AS usado, sum(x.sobrante)::int AS sobrante, COALESCE(max(o.cantidad), 0)::int AS oficina
+      FROM claves k
+      LEFT JOIN x ON x.marca = k.marca AND x.presentacion = k.presentacion
+      LEFT JOIN inventario_oficina o ON o.periodo_id = ${actual.id} AND o.marca = k.marca AND o.presentacion = k.presentacion
+      GROUP BY k.marca, k.presentacion ORDER BY k.marca, k.presentacion`,
     sql`SELECT codigo, nombre FROM marcas ORDER BY nombre`,
   ]);
 
@@ -56,7 +61,7 @@ export default async function DegustacionPage({ searchParams }: { searchParams: 
                     <tr key={`${c.marca}${c.presentacion}`}>
                       <td>{c.marca}</td>
                       <td>{c.presentacion}</td>
-                      <td>{String(c.tipos).split(",").map((t) => (t === "obsequio" ? "Obsequio" : "Degustación")).join(" y ")}</td>
+                      <td>{c.tipos ? String(c.tipos).split(",").map((t) => (t === "obsequio" ? "Obsequio" : "Degustación")).join(" y ") : "Solo inventario"}</td>
                       <td className="num">{c.asignado}</td>
                       <td className="num">
                         <input
