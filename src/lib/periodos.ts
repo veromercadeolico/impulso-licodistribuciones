@@ -10,9 +10,15 @@ export type Periodo = {
   estado: "abierto" | "publicado";
 };
 
+// Desde diciembre de 2026 las semanas van de martes a lunes. Una semana que empieza otro día en esas fechas es
+// sobrante (por ejemplo, la que crea una versión vieja de la app conectada a la misma base) y no se usa:
+// las consultas de abajo la filtran con (fecha_inicio < '2026-12-01' OR EXTRACT(dow FROM fecha_inicio) = 2).
+
 export async function asegurarPeriodo(fecha: string): Promise<Periodo> {
   // Si la fecha ya cae en un periodo guardado (por ejemplo los de jueves a miércoles), se usa ese.
-  const [existente] = await sql`SELECT * FROM periodos WHERE fecha_inicio <= ${fecha} AND fecha_fin >= ${fecha} ORDER BY fecha_inicio DESC LIMIT 1`;
+  const [existente] = await sql`SELECT * FROM periodos WHERE fecha_inicio <= ${fecha} AND fecha_fin >= ${fecha}
+      AND (fecha_inicio < '2026-12-01' OR EXTRACT(dow FROM fecha_inicio) = 2)
+    ORDER BY fecha_inicio DESC LIMIT 1`;
   if (existente) return existente as Periodo;
   const { inicio, fin, limite } = periodoDeFecha(fecha);
   await sql`INSERT INTO periodos (fecha_inicio, fecha_fin, limite_solicitudes)
@@ -24,7 +30,8 @@ export async function asegurarPeriodo(fecha: string): Promise<Periodo> {
 /** Hasta el miércoles se trabaja la semana en curso; desde el jueves (cierre de solicitudes), la que empieza el martes siguiente. */
 export async function periodoSeleccionado(id?: string): Promise<{ actual: Periodo; lista: Periodo[] }> {
   const vigente = await asegurarPeriodo(sumarDias(hoyBogota(), 5));
-  const lista = (await sql`SELECT * FROM periodos ORDER BY fecha_inicio DESC LIMIT 16`) as Periodo[];
+  const lista = (await sql`SELECT * FROM periodos WHERE (fecha_inicio < '2026-12-01' OR EXTRACT(dow FROM fecha_inicio) = 2)
+    ORDER BY fecha_inicio DESC LIMIT 16`) as Periodo[];
   const actual = (id && lista.find((p) => p.id === id)) || vigente;
   return { actual, lista };
 }
