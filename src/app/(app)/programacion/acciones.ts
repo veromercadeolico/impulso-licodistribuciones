@@ -51,16 +51,28 @@ async function disponiblesDe(periodoId: string): Promise<Set<string>> {
  * Pone degustación a los turnos de la semana que todavía no tienen ninguna: la que pidió el vendedor en la
  * solicitud y, si no pidió, la de la tabla por canal. Siempre de la marca del turno.
  */
-async function asignarDegustacionBase(periodoId: string) {
-  const tabla = Object.entries(DEGUSTACION_POR_CANAL).map(([canal, d]) => ({ canal, ...d }));
+async function asignarDegustacionBase(periodoId: string, soloTurno: string | null = null) {
+  const tabla = JSON.stringify(Object.entries(DEGUSTACION_POR_CANAL).map(([canal, d]) => ({ canal, ...d })));
+  // Turnos que todavía no tienen degustación: se miran antes de insertar para cargar también las otras marcas.
+  const nuevos = (await sql`SELECT t.id FROM turnos t WHERE t.periodo_id = ${periodoId} AND NOT t.cancelado
+      AND (${soloTurno}::uuid IS NULL OR t.id = ${soloTurno}::uuid)
+      AND NOT EXISTS (SELECT 1 FROM degustacion d WHERE d.turno_id = t.id AND d.tipo = 'degustacion')`).map((t) => t.id as string);
+  if (!nuevos.length) return;
   await sql`INSERT INTO degustacion (turno_id, marca, presentacion, asignado, tipo)
     SELECT t.id, t.marca, COALESCE(s.degustacion_pedida->>'presentacion', x.presentacion),
       COALESCE((s.degustacion_pedida->>'cantidad')::int, x.cantidad), 'degustacion'
     FROM turnos t LEFT JOIN solicitudes s ON s.id = t.solicitud_id
-    LEFT JOIN jsonb_to_recordset(${JSON.stringify(tabla)}::jsonb) AS x(canal text, presentacion text, cantidad int) ON x.canal = t.canal
-    WHERE t.periodo_id = ${periodoId} AND NOT t.cancelado
-      AND NOT EXISTS (SELECT 1 FROM degustacion d WHERE d.turno_id = t.id AND d.tipo = 'degustacion')
+    LEFT JOIN jsonb_to_recordset(${tabla}::jsonb) AS x(canal text, presentacion text, cantidad int) ON x.canal = t.canal
+    WHERE t.id = ANY(${nuevos}::uuid[])
       AND COALESCE(s.degustacion_pedida->>'presentacion', x.presentacion) IS NOT NULL
+    ON CONFLICT (turno_id, marca, presentacion) DO NOTHING`;
+  // Una sola impulsadora para varias marcas: la degustación de las otras marcas va en el mismo turno.
+  await sql`INSERT INTO degustacion (turno_id, marca, presentacion, asignado, tipo)
+    SELECT t.id, o.marca, COALESCE(o.presentacion, x.presentacion), COALESCE(o.cantidad, x.cantidad), 'degustacion'
+    FROM turnos t JOIN solicitudes s ON s.id = t.solicitud_id
+    CROSS JOIN LATERAL jsonb_to_recordset(COALESCE(s.degustacion_pedida->'otras', '[]'::jsonb)) AS o(marca text, presentacion text, cantidad int)
+    LEFT JOIN jsonb_to_recordset(${tabla}::jsonb) AS x(canal text, presentacion text, cantidad int) ON x.canal = t.canal
+    WHERE t.id = ANY(${nuevos}::uuid[]) AND COALESCE(o.presentacion, x.presentacion) IS NOT NULL
     ON CONFLICT (turno_id, marca, presentacion) DO NOTHING`;
 }
 
@@ -310,6 +322,8 @@ export async function aprobarSolicitud(datos: FormData) {
       ajuste_manual = true, cancelado = false, publicado = turnos.publicado OR EXCLUDED.publicado
     RETURNING id`;
   await sql`UPDATE solicitudes SET estado = 'aprobada', motivo_rechazo = NULL, punto_id = ${puntoId} WHERE id = ${id}`;
+  // Si el turno es nuevo y no tiene degustación, se carga la pedida (y la de las otras marcas si es una sola impulsadora).
+  await asignarDegustacionBase(periodoId, turno.id);
   await asignarObsequiosDeTexto(periodoId);
   await recalcularAlertas(periodoId);
   await pedirAprobacionDeCambio(periodoId, turno.id, autor.rol, `${lugar}, ${fechaCorta(inicio)} de ${horaTexto(inicio)} a ${horaTexto(fin)}.`);

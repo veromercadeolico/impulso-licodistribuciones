@@ -107,6 +107,7 @@ export default async function ProgramacionPage({ searchParams }: { searchParams:
         AND ${flujo.enviadaEn}::timestamptz IS NOT NULL AND ct.creado_en > ${flujo.enviadaEn}::timestamptz`,
   ]);
   const aprobados = new Set(aprobaciones.map((a) => a.turno_id as string));
+  const nombreMarca = new Map(marcas.map((m) => [m.codigo as string, m.nombre as string]));
   const comentarios = await comentariosDeSemana(actual.id);
 
   const disponibles =new Set(disponibilidad.map((d) => `${d.impulsadora_id}|${d.fecha}|${d.franja}`));
@@ -497,8 +498,22 @@ export default async function ProgramacionPage({ searchParams }: { searchParams:
               {s.notas && (
                 <p className="mt-2 text-sm"><span className="font-semibold">Adicionales:</span> {s.notas}</p>
               )}
-              {s.degustacion_pedida && (
-                <p className="mt-1 text-sm"><span className="font-semibold">Degustación que pide:</span> {s.degustacion_pedida.cantidad} {String(s.degustacion_pedida.presentacion).toLowerCase()}{s.degustacion_pedida.cantidad > 1 ? "s" : ""} de {s.marca}</p>
+              {s.degustacion_pedida?.otras?.length > 0 && (
+                <p className="mt-2 text-sm font-semibold text-marca-fuerte">
+                  Una sola impulsadora para {[s.marca, ...s.degustacion_pedida.otras.map((o: { marca: string }) => nombreMarca.get(o.marca) ?? o.marca)].join(" + ")} (uniforme de {s.marca}).
+                </p>
+              )}
+              {s.degustacion_pedida && (s.degustacion_pedida.cantidad || s.degustacion_pedida.otras?.some((o: { cantidad?: number }) => o.cantidad)) && (
+                <p className="mt-1 text-sm">
+                  <span className="font-semibold">Degustación que pide:</span>{" "}
+                  {[
+                    { marca: s.marca, cantidad: s.degustacion_pedida.cantidad, presentacion: s.degustacion_pedida.presentacion },
+                    ...(s.degustacion_pedida.otras ?? []).map((o: { marca: string; cantidad?: number; presentacion?: string }) => ({ ...o, marca: nombreMarca.get(o.marca) ?? o.marca })),
+                  ]
+                    .filter((d) => d.cantidad)
+                    .map((d) => `${d.cantidad} ${String(d.presentacion).toLowerCase()}${d.cantidad > 1 ? "s" : ""} de ${d.marca}`)
+                    .join(" + ")}
+                </p>
               )}
               {s.obsequios && (
                 <p className="mt-1 text-sm"><span className="font-semibold">Producto para regalar:</span> {s.obsequios}</p>

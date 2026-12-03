@@ -44,7 +44,9 @@ export default async function SolicitudesPage({ searchParams }: { searchParams: 
 
   const [registros, canales] = await Promise.all([
     sql`SELECT s.id, s.fecha::text, s.hora::text, s.hora_fin::text, s.notas, s.prioridad, s.extemporanea, s.estado, s.vendedor_id, s.canal AS canal_codigo,
-      s.creado_en::text AS creado_orden, s.motivo_rechazo, s.servicio, s.obsequios, p.direccion, m.nombre AS marca, m.uniforme, c.nombre AS canal, p.nombre AS lugar, p.municipio,
+      s.creado_en::text AS creado_orden, s.motivo_rechazo, s.servicio, s.obsequios,
+      (SELECT string_agg(mo.nombre, ' + ') FROM jsonb_to_recordset(COALESCE(s.degustacion_pedida->'otras', '[]'::jsonb)) AS o(marca text)
+        JOIN marcas mo ON mo.codigo = o.marca) AS otras_marcas, p.direccion, m.nombre AS marca, m.uniforme, c.nombre AS canal, p.nombre AS lugar, p.municipio,
       (s.creado_en AT TIME ZONE 'America/Bogota')::text AS creado, v.nombre AS vendedor,
       t.inicio::text, t.fin::text, t.publicado, u.nombre AS impulsadora,
       ct.motivo AS cambio_motivo, ct.detalle AS cambio_detalle
@@ -157,6 +159,7 @@ export default async function SolicitudesPage({ searchParams }: { searchParams: 
               <p className="text-sm text-suave">{s.municipio} · {s.canal}</p>
               {veTodas && <p className="text-sm font-medium">Vendedor: {s.vendedor}</p>}
               <p className="text-sm text-suave">{fechaCorta(s.fecha)}, {hora(s.hora)}{s.hora_fin ? ` a ${hora(s.hora_fin)}` : ""}</p>
+              {s.otras_marcas && <p className="text-sm font-medium text-marca-fuerte">Una sola impulsadora: también lleva {s.otras_marcas}</p>}
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {s.prioridad && <Insignia tono="marca">Relevancia {PRIORIDADES[s.prioridad]}</Insignia>}
                 {s.servicio === "bartender" && <Insignia tono="marca">Bartender</Insignia>}

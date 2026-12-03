@@ -91,10 +91,21 @@ async function guardarSolicitud(datos: FormData) {
     ON CONFLICT (lower(nombre), lower(municipio)) DO UPDATE SET direccion = COALESCE(EXCLUDED.direccion, puntos.direccion)
     RETURNING id`;
   const periodo = await asegurarPeriodo(fecha);
+  // Reparto: una impulsadora por marca (lo normal) o una sola impulsadora que lleva el uniforme de la marca principal
+  // y la degustación de todas las marcas marcadas.
+  const unaSola = datos.get("reparto") === "una" && marcas.length > 1;
+  const principalElegida = texto("principal", 20);
+  const principal = unaSola ? (marcas.includes(principalElegida) ? principalElegida : marcas[0]) : null;
+  const marcasSolicitud = principal ? [principal] : marcas;
+  if (principal) {
+    const base = JSON.parse(degustacionPorMarca.get(principal) ?? "{}");
+    const otras = marcas.filter((m) => m !== principal).map((m) => ({ marca: m, ...JSON.parse(degustacionPorMarca.get(m) ?? "{}") }));
+    degustacionPorMarca.set(principal, JSON.stringify({ ...base, otras }));
+  }
   // Evita solicitudes repetidas (por ejemplo, al tocar el botón varias veces): misma persona, lugar, fecha, hora y marca.
   const yaEnviadas = await sql`SELECT DISTINCT marca FROM solicitudes WHERE vendedor_id = ${duenoId} AND punto_id = ${punto.id}
-    AND fecha = ${fecha} AND hora = ${hora} AND marca = ANY(${marcas}) AND estado <> 'rechazada'`;
-  if (yaEnviadas.length === marcas.length) {
+    AND fecha = ${fecha} AND hora = ${hora} AND marca = ANY(${marcasSolicitud}) AND estado <> 'rechazada'`;
+  if (yaEnviadas.length === marcasSolicitud.length) {
     redirect(`${usuario.rol === "trade" ? "/programacion" : "/solicitudes"}?p=${periodo.id}&ok=${encodeURIComponent("Esta solicitud ya estaba enviada (mismo lugar, fecha, hora y marcas). No se repitió.")}`);
   }
   if (yaEnviadas.length) {
@@ -104,7 +115,7 @@ async function guardarSolicitud(datos: FormData) {
   const extemporanea = !esTrade && `${ahoraBogota()}:00` > periodo.limite_solicitudes.slice(0, 19);
   // Una solicitud por impulsadora: cada marca se repite tantas veces como impulsadoras pidieron (1 a 6).
   // El grupo las mantiene unidas.
-  const unidades = marcas.flatMap((m) => Array<string>(Math.min(6, Math.max(1, Math.trunc(Number(datos.get(`cant_${m}`))) || 1))).fill(m));
+  const unidades = marcasSolicitud.flatMap((m) => Array<string>(Math.min(6, Math.max(1, Math.trunc(Number(datos.get(`cant_${m}`))) || 1))).fill(m));
   const grupo = unidades.length > 1 ? randomUUID() : null;
 
   await sql.transaction(

@@ -126,6 +126,27 @@ export default async function NuevaSolicitudPage({ searchParams }: { searchParam
               Cada impulsadora es un turno. La degustación es por impulsadora (por ejemplo 2 botellas cada una); si no la llenas, se asigna la de tu canal.
             </p>
           </fieldset>
+          <fieldset className="min-w-0">
+            <legend className="etiqueta">Si marcaste varias marcas</legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label className="flex min-h-12 cursor-pointer items-start gap-3 rounded-lg border border-linea bg-white px-3 py-2.5 text-sm has-[:checked]:border-tinta has-[:checked]:bg-gris">
+                <input type="radio" name="reparto" value="por_marca" defaultChecked className="mt-0.5 size-5 accent-marca" />
+                <span><span className="block font-semibold">Una impulsadora por marca</span><span className="text-xs text-suave">Cada marca lleva su propia impulsadora y su uniforme.</span></span>
+              </label>
+              <label className="flex min-h-12 cursor-pointer items-start gap-3 rounded-lg border border-linea bg-white px-3 py-2.5 text-sm has-[:checked]:border-tinta has-[:checked]:bg-gris">
+                <input type="radio" name="reparto" value="una" className="mt-0.5 size-5 accent-marca" />
+                <span><span className="block font-semibold">Una sola impulsadora para todas las marcas</span><span className="text-xs text-suave">Lleva el uniforme de la marca principal y la degustación de todas las marcas marcadas.</span></span>
+              </label>
+            </div>
+            <label htmlFor="principal" className="mt-3 block text-xs text-suave">Marca principal (uniforme), solo si eliges una sola impulsadora</label>
+            <select id="principal" name="principal" defaultValue="" className="campo mt-0.5">
+              <option value="">La primera marca que marcaste</option>
+              {marcas.map((m) => <option key={m.codigo} value={m.codigo}>{m.nombre} · uniforme {m.uniforme}</option>)}
+            </select>
+            <p className="mt-1 text-xs text-suave">
+              Con una sola impulsadora, el número de impulsadoras es el que pongas en la marca principal; la degustación de cada marca es la que escribas en ella (o la de tu canal si la dejas vacía).
+            </p>
+          </fieldset>
           <div>
             <label htmlFor="lugar" className="etiqueta">Lugar o establecimiento</label>
             <input id="lugar" name="lugar" list="lista-puntos" className="campo" maxLength={120} required />
