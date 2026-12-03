@@ -192,6 +192,48 @@ export function impulsadoraFija(lugar: string | null | undefined): string | null
   return IMPULSADORA_FIJA_POR_LUGAR.find((f) => texto.includes(f.lugar))?.impulsadoraId ?? null;
 }
 
+/**
+ * Lugares que siempre deben quedar con impulsadora (diciembre 2026), por canal: la propuesta los cubre primero,
+ * antes que el resto de solicitudes, con UNA impulsadora por lugar y franja (las demás solicitudes del mismo lugar
+ * a la misma hora van con las otras). Se busca el texto en el nombre del lugar, sin tildes.
+ * `dias` limita los días de la semana (5 viernes, 6 sábado) y `franja` la jornada.
+ */
+type LugarPrioritario = { texto: string; dias?: number[]; franja?: Franja; cupos?: number };
+export const LUGARES_PRIORITARIOS: Record<string, LugarPrioritario[]> = {
+  SUPERMERCADOS: [{ texto: "CARULLA ARMENIA NORTE" }, { texto: "CARULLA ARMENIA PLAZA" }, { texto: "VENTANILLA VERDE CENTRO" }],
+  MAYORISTAS: [{ texto: "PEDRO" }, { texto: "ALIRIO" }, { texto: "DESCUENTO" }], // Pedro Mina, Alirio Mina y Descuento
+  CONSUMO: [
+    { texto: "FONDA LA FLORESTA", franja: "noche", cupos: 2 }, // dos impulsadoras: una de Amarillo y una de Esencial
+    { texto: "DOS CIELOS", franja: "noche" },
+    { texto: "CENTENARIO", franja: "noche" }, // Mall (o "Moll") Centenario: una persona fija
+    { texto: "TOXICA", franja: "noche", dias: [5, 6] }, // La Tóxica, viernes y sábado
+  ],
+};
+function lugarPrioritario(s: { lugar?: string | null; canal?: string | null; inicio?: string | null }): LugarPrioritario | null {
+  const lugares = LUGARES_PRIORITARIOS[s.canal ?? ""];
+  if (!lugares) return null;
+  const texto = (s.lugar ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase();
+  const dia = s.inicio ? new Date(`${s.inicio.slice(0, 10)}T12:00:00Z`).getUTCDay() : null;
+  return lugares.find(
+    (l) =>
+      texto.includes(l.texto) &&
+      (!l.dias || (dia !== null && l.dias.includes(dia))) &&
+      (!l.franja || (!!s.inicio && franjaDe(s.inicio) === l.franja)),
+  ) ?? null;
+}
+export function esPrioritario(s: { lugar?: string | null; canal?: string | null; inicio?: string | null }): boolean {
+  return lugarPrioritario(s) !== null;
+}
+/** Cuántas solicitudes de un mismo lugar y franja van con prioridad (1, o 2 en Fonda La Floresta). */
+export function cuposPrioridad(s: { lugar?: string | null; canal?: string | null; inicio?: string | null }): number {
+  return lugarPrioritario(s)?.cupos ?? 1;
+}
+
+/** Clave para dar prioridad a una sola solicitud por lugar y franja. */
+function clavePrioridad(s: { lugar?: string | null; inicio: string }): string {
+  return `${(s.lugar ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().trim()}|${s.inicio.slice(0, 10)}|${franjaDe(s.inicio)}`;
+}
+
 /** Si la impulsadora puede cubrir un turno en ese municipio y hora ("de día" = turno que empieza antes de las 6 PM). */
 export function puedeCubrir(imp: { id: string; municipio: string | null }, municipio: string, inicio: string): boolean {
   if (!imp.municipio || imp.municipio === MUNICIPIO_BASE || imp.municipio === municipio) return true;
@@ -291,8 +333,24 @@ export function generarPropuesta(
   // Las solicitudes que crea Trade Marketing van primero; dentro de cada grupo, por relevancia y llegada.
   // Primero los lugares con impulsadora fija (para asegurarla), luego las de Trade y luego las de los vendedores.
   const fijas = solicitudes.filter((s) => impulsadoraFija(s.lugar));
-  const resto = solicitudes.filter((s) => !impulsadoraFija(s.lugar));
-  const pendientes = [...ordenarSolicitudes(fijas), ...ordenarSolicitudes(resto.filter((s) => s.deTrade)), ...ordenarSolicitudes(resto.filter((s) => !s.deTrade))];
+  // Después de los lugares con impulsadora fija van los lugares que siempre deben quedar cubiertos:
+  // una solicitud por lugar y franja (dos en Fonda La Floresta), las más relevantes; las demás siguen el orden normal.
+  const usadosPrioridad = new Map<string, number>();
+  const prioritarias = ordenarSolicitudes(solicitudes.filter((s) => !impulsadoraFija(s.lugar) && esPrioritario(s))).filter((s) => {
+    const k = clavePrioridad(s);
+    const usados = usadosPrioridad.get(k) ?? 0;
+    if (usados >= cuposPrioridad(s)) return false;
+    usadosPrioridad.set(k, usados + 1);
+    return true;
+  });
+  const idsPrioritarias = new Set(prioritarias.map((s) => s.id));
+  const resto = solicitudes.filter((s) => !impulsadoraFija(s.lugar) && !idsPrioritarias.has(s.id));
+  const pendientes = [
+    ...ordenarSolicitudes(fijas),
+    ...ordenarSolicitudes(prioritarias),
+    ...ordenarSolicitudes(resto.filter((s) => s.deTrade)),
+    ...ordenarSolicitudes(resto.filter((s) => !s.deTrade)),
+  ];
   const asignadas = new Set<string>();
   // Primero todo a la hora pedida. Lo que no se cubra por falta de descanso se intenta corriendo el turno
   // media hora (más tarde y, si no, más temprano), siempre respetando la hora y media entre turnos.

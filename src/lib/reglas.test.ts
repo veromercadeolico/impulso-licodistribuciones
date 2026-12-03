@@ -337,3 +337,53 @@ test("hora final pedida: el turno dura lo pedido y no marca alerta de duración"
   assert.ok(evaluarTurno(turno, [], ctx).some((a) => a.codigo === "DURACION"));
   assert.ok(!evaluarTurno({ ...turno, duracionPedida: 360 }, [], ctx).some((a) => a.codigo === "DURACION"));
 });
+
+test("Carulla Norte, Carulla Plaza y Ventanilla Verde Centro se cubren primero en Supermercados", () => {
+  const una = [{ id: "imp", nombre: "Bea", municipio: "ARMENIA" }];
+  const s = (id: string, lugar: string, creadoEn: string) => ({
+    id, lugar, municipio: "ARMENIA", canal: "SUPERMERCADOS", prioridad: 1 as const, creadoEn, inicio: "2026-12-05 15:30", fin: "2026-12-05 19:30",
+  });
+  // La de Carulla Plaza llegó después y tiene la misma relevancia, pero es prioritaria: se queda con la única impulsadora.
+  const r = generarPropuesta([s("otro", "Éxito Unicentro", "1"), s("carulla", "CARULLA ARMENIA PLAZA", "2")], una, new Set(["imp|2026-12-05|tarde"]));
+  assert.deepEqual(r.asignaciones.map((a) => a.solicitudId), ["carulla"]);
+  assert.deepEqual(r.sinCobertura, ["otro"]);
+});
+
+test("Mayoristas: Pedro, Alirio y Descuento siempre llevan impulso; otros mayoristas no son prioritarios", async () => {
+  const { esPrioritario } = await import("./reglas.ts");
+  assert.equal(esPrioritario({ canal: "MAYORISTAS", lugar: "Pedro mina" }), true);
+  assert.equal(esPrioritario({ canal: "MAYORISTAS", lugar: "Alirio" }), true);
+  assert.equal(esPrioritario({ canal: "MAYORISTAS", lugar: "Descuento" }), true);
+  assert.equal(esPrioritario({ canal: "MAYORISTAS", lugar: "Superdulces" }), false);
+  assert.equal(esPrioritario({ canal: "CONSUMO", lugar: "Descuento" }), false);
+  assert.equal(esPrioritario({ canal: "SUPERMERCADOS", lugar: "VENTANILLA VERDE CENTRO - ALMACEN" }), true);
+});
+
+test("Consumo en la noche: Floresta, Dos Cielos y Mall Centenario siempre; La Tóxica solo viernes y sábado", async () => {
+  const { esPrioritario } = await import("./reglas.ts");
+  assert.equal(esPrioritario({ canal: "CONSUMO", lugar: "Fonda La Floresta", inicio: "2026-12-07 21:00" }), true);
+  assert.equal(esPrioritario({ canal: "CONSUMO", lugar: "Dos Cielos", inicio: "2026-12-04 21:00" }), true);
+  assert.equal(esPrioritario({ canal: "CONSUMO", lugar: "Moll centenario", inicio: "2026-12-05 21:00" }), true);
+  assert.equal(esPrioritario({ canal: "CONSUMO", lugar: "Tóxica", inicio: "2026-12-04 21:00" }), true);
+  assert.equal(esPrioritario({ canal: "CONSUMO", lugar: "La toxica", inicio: "2026-12-05 20:30" }), true);
+  assert.equal(esPrioritario({ canal: "CONSUMO", lugar: "Toxica", inicio: "2026-12-07 21:00" }), false);
+  assert.equal(esPrioritario({ canal: "CONSUMO", lugar: "Dos Cielos", inicio: "2026-12-04 15:00" }), false);
+});
+
+test("un lugar prioritario se cubre primero con una sola impulsadora; la segunda solicitud va en el orden normal", () => {
+  const una = [{ id: "imp", nombre: "Bea", municipio: "ARMENIA" }, { id: "imp2", nombre: "Cata", municipio: "ARMENIA" }];
+  const s = (id: string, lugar: string, creadoEn: string) => ({
+    id, lugar, municipio: "ARMENIA", canal: "CONSUMO", prioridad: 1 as const, creadoEn, inicio: "2026-12-04 21:00", fin: "2026-12-05 00:30",
+  });
+  const disp = new Set(["imp|2026-12-04|noche", "imp2|2026-12-04|noche"]);
+  const r = generarPropuesta([s("mall1", "Mall Centenario", "3"), s("mall2", "Mall Centenario", "4"), s("bar", "Bar X", "1")], una, disp);
+  // mall1 entra primero por prioridad; bar (llegó antes) le gana a mall2 en el orden normal.
+  assert.deepEqual(r.asignaciones.map((a) => a.solicitudId).sort(), ["bar", "mall1"]);
+  assert.deepEqual(r.sinCobertura, ["mall2"]);
+});
+
+test("Fonda La Floresta en la noche va con dos impulsadoras de prioridad; los demás lugares con una", async () => {
+  const { cuposPrioridad } = await import("./reglas.ts");
+  assert.equal(cuposPrioridad({ canal: "CONSUMO", lugar: "Fonda La Floresta", inicio: "2026-12-05 21:00" }), 2);
+  assert.equal(cuposPrioridad({ canal: "CONSUMO", lugar: "Dos Cielos", inicio: "2026-12-05 21:00" }), 1);
+});
