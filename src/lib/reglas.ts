@@ -229,6 +229,20 @@ export function cuposPrioridad(s: { lugar?: string | null; canal?: string | null
   return lugarPrioritario(s)?.cupos ?? 1;
 }
 
+/**
+ * Degustación fija por lugar (diciembre 2026): reemplaza la que pidió el vendedor y la del canal.
+ * Fonda La Floresta: 2 botellas de Amarillo y 2 de Esencial. Dos Cielos: 2 botellas de Amarillo.
+ */
+export type DegustacionFija = { marca: string; presentacion: string; cantidad: number };
+export const DEGUSTACION_POR_LUGAR: { texto: string; degustacion: DegustacionFija[] }[] = [
+  { texto: "FONDA LA FLORESTA", degustacion: [{ marca: "AA", presentacion: "Botella", cantidad: 2 }, { marca: "ESE", presentacion: "Botella", cantidad: 2 }] },
+  { texto: "DOS CIELOS", degustacion: [{ marca: "AA", presentacion: "Botella", cantidad: 2 }] },
+];
+export function degustacionDeLugar(lugar: string | null | undefined): DegustacionFija[] | null {
+  const texto = (lugar ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase();
+  return DEGUSTACION_POR_LUGAR.find((l) => texto.includes(l.texto))?.degustacion ?? null;
+}
+
 /** Clave para dar prioridad a una sola solicitud por lugar y franja. */
 function clavePrioridad(s: { lugar?: string | null; inicio: string }): string {
   return `${(s.lugar ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().trim()}|${s.inicio.slice(0, 10)}|${franjaDe(s.inicio)}`;

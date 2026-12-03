@@ -12,6 +12,7 @@ import { obsequiosParaTurnos, type TurnoConTexto } from "@/lib/obsequios";
 import {
   claveDisponibilidad,
   DEGUSTACION_POR_CANAL,
+  degustacionDeLugar,
   duracionPedida,
   duracionTurno,
   finDeSolicitud,
@@ -54,9 +55,19 @@ async function disponiblesDe(periodoId: string): Promise<Set<string>> {
 async function asignarDegustacionBase(periodoId: string, soloTurno: string | null = null) {
   const tabla = JSON.stringify(Object.entries(DEGUSTACION_POR_CANAL).map(([canal, d]) => ({ canal, ...d })));
   // Turnos que todavía no tienen degustación: se miran antes de insertar para cargar también las otras marcas.
-  const nuevos = (await sql`SELECT t.id FROM turnos t WHERE t.periodo_id = ${periodoId} AND NOT t.cancelado
+  const candidatos = await sql`SELECT t.id, p.nombre AS lugar FROM turnos t JOIN puntos p ON p.id = t.punto_id
+      WHERE t.periodo_id = ${periodoId} AND NOT t.cancelado
       AND (${soloTurno}::uuid IS NULL OR t.id = ${soloTurno}::uuid)
-      AND NOT EXISTS (SELECT 1 FROM degustacion d WHERE d.turno_id = t.id AND d.tipo = 'degustacion')`).map((t) => t.id as string);
+      AND NOT EXISTS (SELECT 1 FROM degustacion d WHERE d.turno_id = t.id AND d.tipo = 'degustacion')`;
+  // Lugares con degustación fija (Fonda La Floresta, Dos Cielos): esa reemplaza la pedida y la del canal.
+  const fijas = candidatos.flatMap((t) => (degustacionDeLugar(t.lugar) ?? []).map((d) => ({ turno_id: t.id, ...d })));
+  if (fijas.length) {
+    await sql`INSERT INTO degustacion (turno_id, marca, presentacion, asignado, tipo)
+      SELECT x.turno_id, x.marca, x.presentacion, x.cantidad, 'degustacion'
+      FROM jsonb_to_recordset(${JSON.stringify(fijas)}::jsonb) AS x(turno_id uuid, marca text, presentacion text, cantidad int)
+      ON CONFLICT (turno_id, marca, presentacion) DO NOTHING`;
+  }
+  const nuevos = candidatos.filter((t) => !degustacionDeLugar(t.lugar)).map((t) => t.id as string);
   if (!nuevos.length) return;
   await sql`INSERT INTO degustacion (turno_id, marca, presentacion, asignado, tipo)
     SELECT t.id, t.marca, COALESCE(s.degustacion_pedida->>'presentacion', x.presentacion),
