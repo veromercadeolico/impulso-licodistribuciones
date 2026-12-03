@@ -44,7 +44,7 @@ export default async function NuevaSolicitudPage({ searchParams }: { searchParam
             </div>
             <p className="mt-1 text-xs text-suave">El bartender no registra entrada, salida ni reporte de ventas.</p>
           </fieldset>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-3">
             <div>
               <label htmlFor="fecha" className="etiqueta">Fecha de la activación</label>
               <input id="fecha" name="fecha" type="date" min={hoyBogota()} className="campo" required />
@@ -52,8 +52,14 @@ export default async function NuevaSolicitudPage({ searchParams }: { searchParam
             <div>
               <label htmlFor="hora" className="etiqueta">Hora de inicio</label>
               <input id="hora" name="hora" type="time" className="campo" required />
-              <p className="mt-1 text-xs text-suave">Consumo en la noche: en Armenia de 9:00 PM a 12:30 AM; en los demás municipios de 8:30 PM a 12:00 AM (el domingo, a la hora que pidas). Una hora de la mañana en Consumo se toma como de la noche. Supermercados de 4:00 a 8:00 PM pasa a 3:30 a 7:30 PM.</p>
             </div>
+            <div>
+              <label htmlFor="hora_fin" className="etiqueta">Hora final (opcional)</label>
+              <input id="hora_fin" name="hora_fin" type="time" className="campo" />
+            </div>
+            <p className="text-xs text-suave sm:col-span-3">
+              Si no pones hora final, el turno dura lo normal: 4 horas (Consumo en la noche: en Armenia de 9:00 PM a 12:30 AM; en los demás municipios de 8:30 PM a 12:00 AM; el domingo, a la hora que pidas. Una hora de la mañana en Consumo se toma como de la noche. Supermercados de 4:00 a 8:00 PM pasa a 3:30 a 7:30 PM). Si pones hora final, el turno queda exactamente en ese horario.
+            </p>
           </div>
           <div>
             <label htmlFor="canal" className="etiqueta">Canal</label>

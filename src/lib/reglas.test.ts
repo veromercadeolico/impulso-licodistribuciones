@@ -324,3 +324,16 @@ test("Sara Camila los viernes solo hace Mayoristas en la tarde y Consumo en la n
   assert.equal(puedeCanal(sara, "TAT", "2026-11-27 20:00"), false);
   assert.equal(puedeCanal(sara, "SUPERMERCADOS", "2026-11-28 15:00"), true);
 });
+
+test("hora final pedida: el turno dura lo pedido y no marca alerta de duración", async () => {
+  const { duracionPedida, finDeSolicitud, evaluarTurno } = await import("./reglas.ts");
+  assert.equal(duracionPedida("13:00:00", "19:00:00"), 360);
+  assert.equal(duracionPedida("21:00", "01:00"), 240);
+  assert.equal(duracionPedida("13:00", null), null);
+  assert.equal(finDeSolicitud("2026-12-04 13:00", "EVENTOS", 360), "2026-12-04 19:00");
+  assert.equal(finDeSolicitud("2026-12-04 13:00", "EVENTOS", null), "2026-12-04 17:00");
+  const turno = { impulsadoraId: "a", inicio: "2026-12-04 13:00", fin: "2026-12-04 19:00", municipio: "ARMENIA", canal: "EVENTOS" };
+  const ctx = { municipioImpulsadora: "ARMENIA", disponible: true };
+  assert.ok(evaluarTurno(turno, [], ctx).some((a) => a.codigo === "DURACION"));
+  assert.ok(!evaluarTurno({ ...turno, duracionPedida: 360 }, [], ctx).some((a) => a.codigo === "DURACION"));
+});

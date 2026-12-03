@@ -43,7 +43,7 @@ export default async function SolicitudesPage({ searchParams }: { searchParams: 
   const comentarios = veTodas ? await comentariosDeSemana(actual.id) : new Map();
 
   const [registros, canales] = await Promise.all([
-    sql`SELECT s.id, s.fecha::text, s.hora::text, s.notas, s.prioridad, s.extemporanea, s.estado, s.vendedor_id, s.canal AS canal_codigo,
+    sql`SELECT s.id, s.fecha::text, s.hora::text, s.hora_fin::text, s.notas, s.prioridad, s.extemporanea, s.estado, s.vendedor_id, s.canal AS canal_codigo,
       s.creado_en::text AS creado_orden, s.motivo_rechazo, s.servicio, s.obsequios, p.direccion, m.nombre AS marca, m.uniforme, c.nombre AS canal, p.nombre AS lugar, p.municipio,
       (s.creado_en AT TIME ZONE 'America/Bogota')::text AS creado, v.nombre AS vendedor,
       t.inicio::text, t.fin::text, t.publicado, u.nombre AS impulsadora,
@@ -156,7 +156,7 @@ export default async function SolicitudesPage({ searchParams }: { searchParams: 
               </div>
               <p className="text-sm text-suave">{s.municipio} · {s.canal}</p>
               {veTodas && <p className="text-sm font-medium">Vendedor: {s.vendedor}</p>}
-              <p className="text-sm text-suave">{fechaCorta(s.fecha)}, {hora(s.hora)}</p>
+              <p className="text-sm text-suave">{fechaCorta(s.fecha)}, {hora(s.hora)}{s.hora_fin ? ` a ${hora(s.hora_fin)}` : ""}</p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {s.prioridad && <Insignia tono="marca">Relevancia {PRIORIDADES[s.prioridad]}</Insignia>}
                 {s.servicio === "bartender" && <Insignia tono="marca">Bartender</Insignia>}

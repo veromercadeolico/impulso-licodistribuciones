@@ -12,7 +12,9 @@ import { obsequiosParaTurnos, type TurnoConTexto } from "@/lib/obsequios";
 import {
   claveDisponibilidad,
   DEGUSTACION_POR_CANAL,
+  duracionPedida,
   duracionTurno,
+  finDeSolicitud,
   esConsumoTarde,
   evaluarTurno,
   generarPropuesta,
@@ -108,8 +110,10 @@ async function avisarEventosFuera(periodoId: string): Promise<number> {
 
 async function recalcularAlertas(periodoId: string) {
   const [turnos, disponibles] = await Promise.all([
-    sql`SELECT t.id, t.impulsadora_id, t.inicio::text, t.fin::text, t.canal, p.municipio, u.municipio AS municipio_imp
+    sql`SELECT t.id, t.impulsadora_id, t.inicio::text, t.fin::text, t.canal, p.municipio, u.municipio AS municipio_imp,
+        s.hora::text AS hora_pedida, s.hora_fin::text AS hora_fin
       FROM turnos t JOIN puntos p ON p.id = t.punto_id JOIN usuarios u ON u.id = t.impulsadora_id
+      LEFT JOIN solicitudes s ON s.id = t.solicitud_id
       WHERE t.periodo_id = ${periodoId} AND NOT t.cancelado`,
     disponiblesDe(periodoId),
   ]);
@@ -122,7 +126,7 @@ async function recalcularAlertas(periodoId: string) {
   const datos = turnos.map((t) => ({
     id: t.id,
     alertas: evaluarTurno(
-      { id: t.id, impulsadoraId: t.impulsadora_id, inicio: t.inicio, fin: t.fin, municipio: t.municipio, canal: t.canal },
+      { id: t.id, impulsadoraId: t.impulsadora_id, inicio: t.inicio, fin: t.fin, municipio: t.municipio, canal: t.canal, duracionPedida: duracionPedida(t.hora_pedida, t.hora_fin) },
       horarios,
       {
         municipioImpulsadora: t.municipio_imp,
@@ -147,7 +151,7 @@ export async function proponerProgramacion(datos: FormData) {
 
   const [[semana], todasPendientes, impulsadoras, fijos, disponibles] = await Promise.all([
     sql`SELECT fecha_inicio::text FROM periodos WHERE id = ${periodoId}`,
-    sql`SELECT s.id, s.prioridad, s.creado_en::text AS creado, s.fecha::text, s.hora::text, s.canal, s.punto_id, s.marca,
+    sql`SELECT s.id, s.prioridad, s.creado_en::text AS creado, s.fecha::text, s.hora::text, s.hora_fin::text, s.canal, s.punto_id, s.marca,
         s.servicio, m.uniforme, p.municipio, p.nombre AS lugar, p.direccion, v.rol = 'trade' AS de_trade
       FROM solicitudes s JOIN puntos p ON p.id = s.punto_id JOIN marcas m ON m.codigo = s.marca JOIN usuarios v ON v.id = s.vendedor_id
       WHERE s.periodo_id = ${periodoId} AND s.estado = 'pendiente'
@@ -165,6 +169,7 @@ export async function proponerProgramacion(datos: FormData) {
   const { asignaciones, sinCobertura } = generarPropuesta(
     solicitudes.map((s) => {
       const inicio = `${s.fecha} ${s.hora.slice(0, 5)}`;
+      const pedida = duracionPedida(s.hora, s.hora_fin);
       return {
         id: s.id,
         prioridad: s.prioridad,
@@ -174,7 +179,8 @@ export async function proponerProgramacion(datos: FormData) {
         deTrade: s.de_trade,
         lugar: s.lugar,
         inicio,
-        fin: sumarMinutos(inicio, duracionTurno(s.canal, inicio)),
+        fin: finDeSolicitud(inicio, s.canal, pedida),
+        duracionPedida: pedida,
       };
     }),
     impulsadoras,
@@ -274,7 +280,7 @@ export async function aprobarSolicitud(datos: FormData) {
   }
 
   const alertas = evaluarTurno(
-    { impulsadoraId, inicio, fin, municipio: s.municipio, canal: s.canal },
+    { impulsadoraId, inicio, fin, municipio: s.municipio, canal: s.canal, duracionPedida: duracionPedida(s.hora, s.hora_fin) },
     otros.map((o) => ({ id: o.id, impulsadoraId: o.impulsadora_id, inicio: o.inicio, fin: o.fin })),
     { municipioImpulsadora: imp?.municipio ?? null, disponible: disponibles.has(claveDisponibilidad(impulsadoraId, inicio)) },
   );

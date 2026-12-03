@@ -255,3 +255,6 @@ ALTER TABLE solicitudes ADD COLUMN IF NOT EXISTS degustacion_pedida jsonb;
 -- Columnas nuevas: no cambian datos existentes. reporte_items sigue guardando el total por producto del turno.
 ALTER TABLE puntos ADD COLUMN IF NOT EXISTS varios_establecimientos boolean NOT NULL DEFAULT false;
 ALTER TABLE reportes_venta ADD COLUMN IF NOT EXISTS establecimientos jsonb;
+
+-- Hora final opcional de la solicitud (diciembre 2026). Si está vacía, el turno dura lo normal del canal.
+ALTER TABLE solicitudes ADD COLUMN IF NOT EXISTS hora_fin time;

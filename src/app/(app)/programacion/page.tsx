@@ -8,7 +8,7 @@ import { exigirRol } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { fechaCorta, hora, PRESENTACIONES, PRIORIDADES, sumarDias } from "@/lib/formato";
 import { periodoSeleccionado } from "@/lib/periodos";
-import { DIAS_ALERTA_REPORTE, duracionTurno, esConsumoTarde, franjaDe, ordenarSolicitudes, sumarMinutos, type Alerta } from "@/lib/reglas";
+import { DIAS_ALERTA_REPORTE, duracionPedida, esConsumoTarde, finDeSolicitud, franjaDe, ordenarSolicitudes, type Alerta } from "@/lib/reglas";
 import { DETALLE_APROBADO_TURNO, pasosPermitidos, puedeEditar, puedePublicar, type EstadoFlujo } from "@/lib/flujo";
 import { comentariosDeSemana } from "@/lib/comentarios";
 import { estadoSemana } from "@/lib/flujoSemana";
@@ -69,7 +69,7 @@ export default async function ProgramacionPage({ searchParams }: { searchParams:
   const nombresSupervision = supervision.map((s) => String(s.nombre).split(" ")[0]).join(" y ") || "Supervisión";
 
   const [solicitudes, impulsadoras, disponibilidad, canales] = await Promise.all([
-    sql`SELECT s.id, s.fecha::text, s.hora::text, s.notas, s.obsequios, s.grupo, s.canal AS canal_codigo, p.direccion, s.prioridad, s.extemporanea, s.estado, s.motivo_rechazo, s.servicio, s.degustacion_pedida,
+    sql`SELECT s.id, s.fecha::text, s.hora::text, s.hora_fin::text, s.notas, s.obsequios, s.grupo, s.canal AS canal_codigo, p.direccion, s.prioridad, s.extemporanea, s.estado, s.motivo_rechazo, s.servicio, s.degustacion_pedida,
         s.creado_en::text AS creado_orden, (s.creado_en AT TIME ZONE 'America/Bogota')::text AS creado,
         c.nombre AS canal, m.nombre AS marca, m.uniforme, p.nombre AS lugar, p.municipio, v.nombre AS vendedor,
         t.id AS turno_id, t.impulsadora_id, t.inicio::text, t.fin::text, t.alertas, t.motivo_excepcion, t.publicado, s.marca AS marca_codigo,
@@ -375,7 +375,7 @@ export default async function ProgramacionPage({ searchParams }: { searchParams:
           const alertas: Alerta[] = s.alertas ?? [];
           const inicioBase = `${s.fecha} ${s.hora.slice(0, 5)}`;
           const inicio = s.inicio ?? inicioBase;
-          const fin = s.fin ?? sumarMinutos(inicioBase, duracionTurno(s.canal_codigo, inicioBase));
+          const fin = s.fin ?? finDeSolicitud(inicioBase, s.canal_codigo, duracionPedida(s.hora, s.hora_fin));
           const clave = (id: string) => `${id}|${s.fecha}|${franjaDe(inicio)}`;
           const opciones = [...impulsadoras].sort((a, b) => {
             const pa = (disponibles.has(clave(a.id)) ? 0 : 2) + (a.municipio === s.municipio ? 0 : 1);

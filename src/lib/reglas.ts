@@ -49,8 +49,24 @@ export function duracionTurno(canal: string | null | undefined, inicio: string):
   return canal === "CONSUMO" && franjaDe(inicio) === "noche" ? DURACION_CONSUMO_NOCHE_MIN : DURACION_TURNO_MIN;
 }
 
+/**
+ * Minutos entre la hora de inicio y la hora final que pidió la solicitud ("HH:MM"). Si la final es menor o igual,
+ * el turno termina al día siguiente (por ejemplo 9:00 PM a 1:00 AM). Sin hora final, null.
+ */
+export function duracionPedida(hora: string | null | undefined, horaFin: string | null | undefined): number | null {
+  if (!hora || !horaFin || !/^\d{2}:\d{2}/.test(hora) || !/^\d{2}:\d{2}/.test(horaFin)) return null;
+  const min = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
+  const d = min(horaFin) - min(hora);
+  return d > 0 ? d : d + 24 * 60;
+}
+
+/** Fin del turno: la hora final que pidió la solicitud o, si no pidió, la duración normal del canal. */
+export function finDeSolicitud(inicio: string, canal: string | null | undefined, pedida: number | null): string {
+  return sumarMinutos(inicio, pedida ?? duracionTurno(canal, inicio));
+}
+
 export function evaluarTurno(
-  turno: TurnoHorario & { municipio: string; canal?: string | null },
+  turno: TurnoHorario & { municipio: string; canal?: string | null; duracionPedida?: number | null },
   otros: TurnoHorario[],
   contexto: { municipioImpulsadora: string | null; disponible: boolean },
 ): Alerta[] {
@@ -58,7 +74,8 @@ export function evaluarTurno(
   const inicio = aMinutos(turno.inicio);
   const fin = aMinutos(turno.fin);
   const duracion = fin - inicio;
-  const esperada = duracionTurno(turno.canal, turno.inicio);
+  // Si la solicitud pidió una hora final, el turno debe durar eso; si no, lo normal del canal.
+  const esperada = turno.duracionPedida ?? duracionTurno(turno.canal, turno.inicio);
 
   if (duracion !== esperada) {
     alertas.push({
@@ -135,6 +152,8 @@ export type SolicitudPropuesta = SolicitudOrden & {
   deTrade?: boolean;
   /** Nombre del lugar, para los lugares que siempre llevan la misma impulsadora. */
   lugar?: string;
+  /** Minutos que pidió la solicitud con su hora final (si la puso). */
+  duracionPedida?: number | null;
 };
 export type ImpulsadoraPropuesta = { id: string; nombre: string; municipio: string | null };
 /** Horario final del turno: puede quedar corrido media hora respecto a la solicitud (corridoMin = 30 o -30). */

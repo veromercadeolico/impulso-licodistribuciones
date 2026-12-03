@@ -33,8 +33,12 @@ async function guardarSolicitud(datos: FormData) {
   const canal = texto("canal", 20);
   const fecha = texto("fecha", 10);
   const horaPedida = texto("hora", 5);
+  // Hora final opcional: si la escriben, el turno va exactamente de la hora de inicio a esa hora.
+  const horaFin = texto("hora_fin", 5) || null;
+  if (horaFin && (!/^\d{2}:\d{2}$/.test(horaFin) || horaFin === horaPedida)) error("La hora final no es válida: debe ser distinta a la hora de inicio.");
   // Consumo en la noche: 9:00 PM en Armenia y 8:30 PM en los demás municipios (ver horaSegunCanal).
-  const hora = horaSegunCanal(canal, horaPedida, texto("municipio", 40), fecha);
+  // Con hora final escrita se respeta el horario tal cual lo pidieron.
+  const hora = horaFin ? horaPedida : horaSegunCanal(canal, horaPedida, texto("municipio", 40), fecha);
   const marcas = [...new Set(datos.getAll("marca").map(String))];
   const lugar = texto("lugar", 120);
   const direccion = texto("direccion", 160) || null;
@@ -105,8 +109,8 @@ async function guardarSolicitud(datos: FormData) {
 
   await sql.transaction(
     unidades.map(
-      (marca) => sql`INSERT INTO solicitudes (periodo_id, vendedor_id, canal, fecha, hora, marca, punto_id, notas, obsequios, prioridad, extemporanea, grupo, servicio, degustacion_pedida)
-        VALUES (${periodo.id}, ${duenoId}, ${canal}, ${fecha}, ${hora}, ${marca}, ${punto.id}, ${notas}, ${obsequios}, ${prioridad}, ${extemporanea}, ${grupo}, ${servicio}, ${degustacionPorMarca.get(marca) ?? null}::jsonb)`,
+      (marca) => sql`INSERT INTO solicitudes (periodo_id, vendedor_id, canal, fecha, hora, hora_fin, marca, punto_id, notas, obsequios, prioridad, extemporanea, grupo, servicio, degustacion_pedida)
+        VALUES (${periodo.id}, ${duenoId}, ${canal}, ${fecha}, ${hora}, ${horaFin}, ${marca}, ${punto.id}, ${notas}, ${obsequios}, ${prioridad}, ${extemporanea}, ${grupo}, ${servicio}, ${degustacionPorMarca.get(marca) ?? null}::jsonb)`,
     ),
   );
 
