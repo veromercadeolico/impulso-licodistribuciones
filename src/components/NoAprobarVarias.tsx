@@ -49,7 +49,7 @@ export function NoAprobarVarias({
       <input type="hidden" name="periodo" value={periodo} />
       <p className="text-sm font-semibold">No aprobar varias</p>
       <p className="mt-0.5 text-xs text-suave">
-        Tip: en el filtro elige “Sin impulsadora (pendientes)”, toca “Marcar todas las que se ven” y confirma.
+        Solo se pueden marcar las solicitudes que todavía no tienen impulsadora; las que ya están en la propuesta no se tocan.
       </p>
       <div className="mt-3 flex flex-col gap-2 lg:flex-row lg:items-center">
         <label htmlFor="motivo-varias" className="sr-only">Motivo para el vendedor</label>

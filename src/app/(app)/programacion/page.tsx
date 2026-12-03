@@ -472,7 +472,7 @@ export default async function ProgramacionPage({ searchParams }: { searchParams:
                     {esSupervision && (!soloLectura || flujo.publicada) && s.turno_id && !aprobados.has(s.turno_id) && (
                       <input type="checkbox" name="ids" value={s.id} form="aprobar-varios" aria-label={`Marcar ${s.lugar} para aprobar`} className="mr-2 size-4 align-middle accent-marca" />
                     )}
-                    {esTrade && !esSupervision && !soloLectura && s.estado === "pendiente" && (
+                    {esTrade && !esSupervision && !soloLectura && s.estado === "pendiente" && !s.turno_id && (
                       <input type="checkbox" name="ids" value={s.id} form="no-aprobar-varias" aria-label={`Marcar ${s.lugar} para no aprobar`} className="mr-2 size-4 align-middle accent-marca" />
                     )}
                     #{i + 1} · {s.canal} · {s.vendedor}</p>

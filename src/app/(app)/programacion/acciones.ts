@@ -479,23 +479,16 @@ export async function rechazarVarias(datos: FormData) {
   if (!motivo) volver(periodoId, "error", "Escribe el motivo para no aprobar las solicitudes.");
   if (!ids.length) volver(periodoId, "error", "Marca al menos una solicitud.");
 
-  const lista = await sql`SELECT s.id, s.vendedor_id, s.fecha::text, p.nombre AS lugar, pe.estado AS periodo_estado,
-      t.id AS turno_id, t.publicado, t.impulsadora_id
+  // Solo las que todavía no tienen impulsadora: las que ya están en la propuesta (o fijas) no se tocan,
+  // para que un clic masivo no borre la programación que ya se armó.
+  const lista = await sql`SELECT s.id, s.vendedor_id, s.fecha::text, p.nombre AS lugar, pe.estado AS periodo_estado
     FROM solicitudes s JOIN puntos p ON p.id = s.punto_id JOIN periodos pe ON pe.id = s.periodo_id
-    LEFT JOIN turnos t ON t.solicitud_id = s.id AND NOT t.cancelado
-    WHERE s.id = ANY(${ids}::uuid[]) AND s.periodo_id = ${periodoId} AND s.estado = 'pendiente'`;
+    WHERE s.id = ANY(${ids}::uuid[]) AND s.periodo_id = ${periodoId} AND s.estado = 'pendiente'
+      AND NOT EXISTS (SELECT 1 FROM turnos t WHERE t.solicitud_id = s.id AND NOT t.cancelado)`;
   for (const s of lista) {
-    if (s.turno_id && s.publicado) {
-      await sql.transaction([
-        sql`UPDATE turnos SET cancelado = true WHERE id = ${s.turno_id}`,
-        sql`INSERT INTO cambios_turno (turno_id, autor_id, motivo, detalle) VALUES (${s.turno_id}, ${autor.id}, ${motivo}, 'Turno cancelado')`,
-      ]);
-    } else if (s.turno_id) {
-      await sql`DELETE FROM turnos WHERE id = ${s.turno_id}`;
-    }
     await sql`UPDATE solicitudes SET estado = 'rechazada', motivo_rechazo = ${motivo} WHERE id = ${s.id}`;
     if (s.periodo_estado === "publicado") {
-      await notificar([s.vendedor_id, s.publicado ? s.impulsadora_id : null], {
+      await notificar([s.vendedor_id], {
         titulo: "Solicitud no aprobada",
         cuerpo: `${s.lugar}, ${fechaCorta(s.fecha)}. Motivo: ${motivo}`,
         enlace: "/solicitudes",
