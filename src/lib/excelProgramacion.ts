@@ -67,6 +67,8 @@ export type TurnoExcel = {
   publicado: boolean;
   /** Hora que pidió la solicitud ("HH:MM:SS"); si es distinta a la del turno, el turno quedó corrido. */
   hora_solicitada?: string | null;
+  /** "impulso" o "bartender". Los cócteles de un turno de bartender los prepara él con el licor del turno. */
+  servicio?: string | null;
 };
 export type DegustacionExcel = { turno_id: string; marca: string; presentacion: string; asignado: number; tipo: string };
 export type SolicitudExcel = {
@@ -134,7 +136,7 @@ function unirGrupos(hoja: ExcelJS.Worksheet, col: number, filaInicio: number, cl
 }
 
 function cantidadTexto(n: number, presentacion: string, marca: string) {
-  const plural: Record<string, string> = { Media: "MEDIAS", Botella: "BOTELLAS", Litro: "LITROS", Tetra: "TETRAS", Cuarto: "CUARTOS", Shot: "SHOTS", Coctel: "COCTELES" };
+  const plural: Record<string, string> = { Media: "MEDIAS", Botella: "BOTELLAS", Litro: "LITROS", Tetra: "TETRAS", Cuarto: "CUARTOS", Shot: "SHOTS", Coctel: "COCTELES", "Coctel de bartender": "COCTELES PREPARADOS POR EL BARTENDER" };
   return `${n} ${n === 1 ? presentacion.toUpperCase() : plural[presentacion] ?? presentacion.toUpperCase()} ${ABREVIATURA[marca] ?? marca}`;
 }
 
@@ -379,7 +381,7 @@ function hojaEjecucion(libro: ExcelJS.Workbook, canales: CanalExcel[]) {
   ponerSello(libro, hoja, 5.2, 0.1, 70);
 }
 
-function hojaDegustacion(libro: ExcelJS.Workbook, deg: DegustacionExcel[], oficina: Map<string, number>, anchetas: AnchetasPedido | null = null) {
+function hojaDegustacion(libro: ExcelJS.Workbook, deg: DegustacionExcel[], oficina: Map<string, number>, anchetas: AnchetasPedido | null = null, coctelesBartender: string[] = []) {
   const hoja = libro.addWorksheet("DEGUSTACION");
   hoja.getColumn(1).width = 29;
   for (let c = 2; c <= 22; c++) hoja.getColumn(c).width = 15;
@@ -447,15 +449,25 @@ function hojaDegustacion(libro: ExcelJS.Workbook, deg: DegustacionExcel[], ofici
   hoja.getCell("A1").font = { name: FUENTE_TITULO, size: 18, color: { argb: VERDE } };
   ponerSello(libro, hoja, 22.2, 0.1, 70);
 
+  let r = 11;
   const sinColumna = deg.filter((d) => !columnaDegustacion(d.marca, d.presentacion));
   if (sinColumna.length) {
-    hoja.getCell("A11").value = "OTROS PRODUCTOS SIN COLUMNA EN EL CUADRO";
-    hoja.getCell("A11").font = { name: "Calibri", size: 12, bold: true };
+    hoja.getCell(r, 1).value = "OTROS PRODUCTOS SIN COLUMNA EN EL CUADRO";
+    hoja.getCell(r, 1).font = { name: "Calibri", size: 12, bold: true };
     sinColumna.forEach((d, i) => {
-      hoja.getCell(12 + i, 1).value = `${d.tipo === "obsequio" ? "Obsequio" : "Degustación"}: ${cantidadTexto(d.asignado, d.presentacion, d.marca)}`;
+      hoja.getCell(r + 1 + i, 1).value = `${d.tipo === "obsequio" ? "Obsequio" : "Degustación"}: ${cantidadTexto(d.asignado, d.presentacion, d.marca)}`;
     });
+    r += sinColumna.length + 2;
   }
-  consolidadoPedido(hoja, deg, oficina, sinColumna.length ? 14 + sinColumna.length : 12, anchetas);
+  if (coctelesBartender.length) {
+    hoja.getCell(r, 1).value = "CÓCTELES QUE PREPARA EL BARTENDER (NO SE SOLICITAN APARTE)";
+    hoja.getCell(r, 1).font = { name: "Calibri", size: 12, bold: true, color: { argb: LICO.marca } };
+    hoja.getCell(r + 1, 1).value = "El bartender los prepara en el turno con el licor de degustación de ese turno; por eso no suman al pedido.";
+    hoja.getCell(r + 1, 1).font = { name: "Calibri", size: 10, italic: true, color: { argb: LICO.suave } };
+    coctelesBartender.forEach((texto, i) => { hoja.getCell(r + 2 + i, 1).value = texto; });
+    r += coctelesBartender.length + 3;
+  }
+  consolidadoPedido(hoja, deg, oficina, r === 11 ? 12 : r + 1, anchetas);
 }
 
 const NOMBRE_MARCA: Record<string, string> = {
@@ -701,8 +713,10 @@ function pedidosVendedor(solicitudes: SolicitudExcel[], incluirPendientes: boole
 const titulo = (s: string) => s.toLowerCase().replace(/(^|\s)\p{L}/gu, (l) => l.toUpperCase());
 
 /** Obsequios cargados en cada turno (cuartos, cócteles, shots y otros), con la impulsadora que los entrega. */
-function hojaObsequios(libro: ExcelJS.Workbook, turnos: TurnoExcel[], deg: DegustacionExcel[], subtitulo: string) {
-  const obsequios = deg.filter((x) => x.tipo === "obsequio");
+function hojaObsequios(libro: ExcelJS.Workbook, turnos: TurnoExcel[], deg: DegustacionExcel[], subtitulo: string, bartender: Set<string> = new Set()) {
+  // Los cócteles de bartender van en "Otros obsequios" (los prepara él), no en la columna de cócteles a pedir.
+  const obsequios = deg.filter((x) => x.tipo === "obsequio")
+    .map((x) => (x.presentacion === "Coctel" && bartender.has(x.turno_id) ? { ...x, presentacion: "Coctel de bartender" } : x));
   const filas = [...turnos]
     .sort((a, b) => a.inicio.localeCompare(b.inicio) || a.impulsadora.localeCompare(b.impulsadora))
     .map((t) => ({ t, o: obsequios.filter((x) => x.turno_id === t.id) }))
@@ -799,8 +813,16 @@ export async function crearExcelProgramacion(d: {
   const anchetas = conAnchetas
     ? { formula: `SUM(ANCHETAS!F${FILA_DATOS_LICO}:F${FILA_DATOS_LICO + conAnchetas - 1})`, solicitudes: conAnchetas }
     : null;
-  hojaDegustacion(libro, d.degustacion, d.oficina, anchetas);
-  hojaObsequios(libro, d.turnos, d.degustacion, subtitulo);
+  // Los cócteles de un turno de bartender (p. ej. un evento) no se piden aparte: el bartender los prepara con el
+  // licor de degustación del turno. Van separados en la hoja DEGUSTACION y no suman a lo que hay que solicitar.
+  const bartender = new Set(d.turnos.filter((t) => t.servicio === "bartender").map((t) => t.id));
+  const esCoctelBartender = (x: DegustacionExcel) => x.tipo === "obsequio" && x.presentacion === "Coctel" && bartender.has(x.turno_id);
+  const coctelesBartender = d.degustacion.filter(esCoctelBartender).map((x) => {
+    const t = d.turnos.find((y) => y.id === x.turno_id)!;
+    return `${cantidadTexto(x.asignado, x.presentacion, x.marca)} · ${t.lugar} · ${diaCorto(t.dia)} ${hora(t.inicio)} · ${t.impulsadora}${t.vendedor ? ` · pedido por ${t.vendedor}` : ""}`;
+  });
+  hojaDegustacion(libro, d.degustacion.filter((x) => !esCoctelBartender(x)), d.oficina, anchetas, coctelesBartender);
+  hojaObsequios(libro, d.turnos, d.degustacion, subtitulo, bartender);
   hojaAnchetas(libro, pedidos, subtitulo);
   hojaAuxilio(libro, d.turnos, subtitulo);
   hojaSolicitudes(libro, d.solicitudes);
