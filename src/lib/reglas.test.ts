@@ -12,6 +12,7 @@ import {
   sumarMinutos,
   tiempoIncompleto,
   unidadesReducidas,
+  presentacionDisponible,
 } from "./reglas.ts";
 
 const base = { impulsadoraId: "a", municipio: "ARMENIA" };
@@ -393,4 +394,11 @@ test("degustación fija: La Floresta 2 botellas AA + 2 ESE, Dos Cielos 2 botella
   assert.deepEqual(degustacionDeLugar("Fonda La Floresta"), [{ marca: "AA", presentacion: "Botella", cantidad: 2 }, { marca: "ESE", presentacion: "Botella", cantidad: 2 }]);
   assert.deepEqual(degustacionDeLugar("Dos Cielos"), [{ marca: "AA", presentacion: "Botella", cantidad: 2 }]);
   assert.equal(degustacionDeLugar("Furatena"), null);
+});
+
+test("Cheers no viene en media: la degustación en media pasa a botella; las demás marcas no cambian", () => {
+  assert.equal(presentacionDisponible("CHEERS", "Media"), "Botella");
+  assert.equal(presentacionDisponible("CHEERS", "Botella"), "Botella");
+  assert.equal(presentacionDisponible("AA", "Media"), "Media");
+  assert.equal(presentacionDisponible("RVC", "Media"), "Media");
 });

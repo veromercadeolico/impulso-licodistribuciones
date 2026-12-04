@@ -284,6 +284,12 @@ export const DEGUSTACION_POR_CANAL: Record<string, { presentacion: string; canti
   PUNTO_PROPIO: { presentacion: "Botella", cantidad: 1 },
 };
 
+/** Marcas que no vienen en media (375 ml): su degustación va en botella de 750 ml. */
+export const MARCAS_SIN_MEDIA = ["CHEERS"];
+/** Presentación que sí existe para la marca: una media de Cheers pasa a botella. */
+export const presentacionDisponible = (marca: string, presentacion: string) =>
+  presentacion === "Media" && MARCAS_SIN_MEDIA.includes(marca) ? "Botella" : presentacion;
+
 /**
  * Consumo en la noche (desde las 6 PM): en Armenia empieza a las 9:00 PM (hasta las 12:30 AM); en los demás
  * municipios a las 8:30 PM, salvo el domingo, que se respeta la hora pedida (por ejemplo 7:00 PM).

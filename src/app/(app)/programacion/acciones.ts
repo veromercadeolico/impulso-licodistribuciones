@@ -13,6 +13,8 @@ import {
   claveDisponibilidad,
   DEGUSTACION_POR_CANAL,
   degustacionDeLugar,
+  MARCAS_SIN_MEDIA,
+  presentacionDisponible,
   duracionPedida,
   duracionTurno,
   finDeSolicitud,
@@ -69,8 +71,11 @@ async function asignarDegustacionBase(periodoId: string, soloTurno: string | nul
   }
   const nuevos = candidatos.filter((t) => !degustacionDeLugar(t.lugar)).map((t) => t.id as string);
   if (!nuevos.length) return;
+  // Las marcas que no vienen en media (Cheers) llevan botella en lugar de media.
   await sql`INSERT INTO degustacion (turno_id, marca, presentacion, asignado, tipo)
-    SELECT t.id, t.marca, COALESCE(s.degustacion_pedida->>'presentacion', x.presentacion),
+    SELECT t.id, t.marca,
+      CASE WHEN t.marca = ANY(${MARCAS_SIN_MEDIA}::text[]) AND COALESCE(s.degustacion_pedida->>'presentacion', x.presentacion) = 'Media'
+        THEN 'Botella' ELSE COALESCE(s.degustacion_pedida->>'presentacion', x.presentacion) END,
       COALESCE((s.degustacion_pedida->>'cantidad')::int, x.cantidad), 'degustacion'
     FROM turnos t LEFT JOIN solicitudes s ON s.id = t.solicitud_id
     LEFT JOIN jsonb_to_recordset(${tabla}::jsonb) AS x(canal text, presentacion text, cantidad int) ON x.canal = t.canal
@@ -79,7 +84,10 @@ async function asignarDegustacionBase(periodoId: string, soloTurno: string | nul
     ON CONFLICT (turno_id, marca, presentacion) DO NOTHING`;
   // Una sola impulsadora para varias marcas: la degustación de las otras marcas va en el mismo turno.
   await sql`INSERT INTO degustacion (turno_id, marca, presentacion, asignado, tipo)
-    SELECT t.id, o.marca, COALESCE(o.presentacion, x.presentacion), COALESCE(o.cantidad, x.cantidad), 'degustacion'
+    SELECT t.id, o.marca,
+      CASE WHEN o.marca = ANY(${MARCAS_SIN_MEDIA}::text[]) AND COALESCE(o.presentacion, x.presentacion) = 'Media'
+        THEN 'Botella' ELSE COALESCE(o.presentacion, x.presentacion) END,
+      COALESCE(o.cantidad, x.cantidad), 'degustacion'
     FROM turnos t JOIN solicitudes s ON s.id = t.solicitud_id
     CROSS JOIN LATERAL jsonb_to_recordset(COALESCE(s.degustacion_pedida->'otras', '[]'::jsonb)) AS o(marca text, presentacion text, cantidad int)
     LEFT JOIN jsonb_to_recordset(${tabla}::jsonb) AS x(canal text, presentacion text, cantidad int) ON x.canal = t.canal
@@ -697,8 +705,9 @@ export async function asignarDegustacion(datos: FormData) {
   const periodoId = String(datos.get("periodo"));
   const turnoId = String(datos.get("turno"));
   const marca = String(datos.get("marca"));
-  const presentacion = String(datos.get("presentacion"));
   const tipo = datos.get("tipo") === "obsequio" ? "obsequio" : "degustacion";
+  // Cheers no viene en media: si la eligen para degustación, se guarda como botella.
+  const presentacion = tipo === "degustacion" ? presentacionDisponible(marca, String(datos.get("presentacion"))) : String(datos.get("presentacion"));
   const cantidad = Number(datos.get("cantidad"));
   if (!PRESENTACIONES.includes(presentacion) || !Number.isInteger(cantidad) || cantidad <= 0) {
     responder("error", "Indica una presentación y una cantidad válidas.");
