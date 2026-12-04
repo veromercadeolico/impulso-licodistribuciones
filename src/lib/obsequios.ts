@@ -21,7 +21,7 @@ function sumar(texto: string, patrones: RegExp[]): number {
 
 /**
  * Lee lo que el vendedor escribió en Adicionales y Obsequios: "10 anchetas", "Anchetas 3", "12 cuartos",
- * "6 cuartos de esencial", "Cocteles: 4", "6 shot esencial". Los cuartos de obsequio siempre son de Esencial.
+ * "6 cuartos de esencial", "Cocteles: 4", "6 shot esencial". La marca de cuartos y shots la da cuartosYShots.
  */
 export function extraerObsequios(texto: string | null | undefined): Obsequios {
   const t = sinTildes(texto ?? "");
@@ -31,6 +31,40 @@ export function extraerObsequios(texto: string | null | undefined): Obsequios {
     cocteles: sumar(t, [/(\d+)\s*cocteles?\b/g, /\bcocteles?\s*:?\s*(\d+)/g]),
     shots: sumar(t, [/(\d+)\s*shots?\b/g]),
   };
+}
+
+/** Marca escrita junto al obsequio ("de RVC", "amarillo", "tradicional"...). Sin marca: Esencial. */
+export function marcaDeObsequio(resto: string): string {
+  const t = sinTildes(resto);
+  if (/\b(esencial|ese)\b/.test(t)) return "ESE";
+  if (/\b(amarillo|aa)\b/.test(t)) return "AA";
+  if (/\bcarta\b/.test(t)) return "CARTA_ORO";
+  if (/\bjuan\b/.test(t)) return "JUAN_CRUZ";
+  if (/\bcheers\b/.test(t)) return "CHEERS";
+  if (/\brvc|\bron\b|tradicional/.test(t)) return "RVC";
+  return "ESE";
+}
+
+/**
+ * Cuartos y shots de obsequio con su marca: "24 cuartos de RVC tradicional", "120 shots de Amarillo",
+ * "24 RVC 250ML" (cuarto), "120 AA 50ML" (shot). Si no escriben la marca, son de Esencial.
+ */
+export function cuartosYShots(texto: string | null | undefined): { marca: string; presentacion: "Cuarto" | "Shot"; asignado: number }[] {
+  const t = sinTildes(texto ?? "");
+  const total = new Map<string, number>();
+  const sumarA = (marca: string, presentacion: string, n: number) => total.set(`${marca}|${presentacion}`, (total.get(`${marca}|${presentacion}`) ?? 0) + n);
+  // "24 cuartos de rvc tradicional": la marca es lo que sigue hasta la siguiente coma, punto, número o "y".
+  for (const m of t.matchAll(/(\d+)\s*(cuartos?|shots?)\b([^,.;\d]*?)(?=[,.;\d]|\sy\s|$)/g)) {
+    sumarA(marcaDeObsequio(m[3]), m[2].startsWith("cuarto") ? "Cuarto" : "Shot", Number(m[1]));
+  }
+  // "24 rvce 250ml" / "120 aa 50 ml": la marca va entre la cantidad y el tamaño.
+  for (const m of t.matchAll(/(\d+)\s+([a-z][a-z ]{0,30}?)\s*\b(250|50)\s*ml\b/g)) {
+    sumarA(marcaDeObsequio(m[2]), m[3] === "250" ? "Cuarto" : "Shot", Number(m[1]));
+  }
+  return [...total].map(([k, asignado]) => {
+    const [marca, presentacion] = k.split("|");
+    return { marca, presentacion: presentacion as "Cuarto" | "Shot", asignado };
+  });
 }
 
 export type TurnoConTexto = {
@@ -47,7 +81,7 @@ export type ObsequioTurno = { turno_id: string; marca: string; presentacion: str
 
 /**
  * Obsequios que la app carga en cada turno a partir de lo que escribió el vendedor, para que la impulsadora
- * reporte en su turno cuánto entregó y cuánto sobró: cuartos y shots de Esencial, y cócteles de la marca del turno.
+ * reporte en su turno cuánto entregó y cuánto sobró: cuartos y shots (de la marca escrita; si no, de Esencial), y cócteles de la marca del turno.
  * Se cargan en el primer turno de cada grupo (los turnos deben venir ordenados por hora).
  */
 export function obsequiosParaTurnos(turnos: TurnoConTexto[]): ObsequioTurno[] {
@@ -58,8 +92,7 @@ export function obsequiosParaTurnos(turnos: TurnoConTexto[]): ObsequioTurno[] {
     vistos.add(t.grupo);
     if (t.yaTiene) continue;
     const o = extraerObsequios(t.texto);
-    if (o.cuartos) salida.push({ turno_id: t.id, marca: "ESE", presentacion: "Cuarto", asignado: o.cuartos });
-    if (o.shots) salida.push({ turno_id: t.id, marca: "ESE", presentacion: "Shot", asignado: o.shots });
+    for (const x of cuartosYShots(t.texto)) salida.push({ turno_id: t.id, ...x });
     if (o.cocteles) salida.push({ turno_id: t.id, marca: t.marca, presentacion: "Coctel", asignado: o.cocteles });
   }
   return salida;

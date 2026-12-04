@@ -721,19 +721,21 @@ function hojaObsequios(libro: ExcelJS.Workbook, turnos: TurnoExcel[], deg: Degus
     .sort((a, b) => a.inicio.localeCompare(b.inicio) || a.impulsadora.localeCompare(b.impulsadora))
     .map((t) => ({ t, o: obsequios.filter((x) => x.turno_id === t.id) }))
     .filter(({ o }) => o.length);
-  const suma = (o: DegustacionExcel[], p: string) => o.filter((x) => x.presentacion === p).reduce((a, x) => a + x.asignado, 0) || null;
+  // Las columnas de cuartos y shots son de Esencial; los de otras marcas van en "Otros obsequios".
+  const columna = (x: DegustacionExcel) => x.presentacion === "Coctel" || (["Cuarto", "Shot"].includes(x.presentacion) && x.marca === "ESE");
+  const suma = (o: DegustacionExcel[], p: string) => o.filter((x) => x.presentacion === p && columna(x)).reduce((a, x) => a + x.asignado, 0) || null;
   hojaLico(libro, "OBSEQUIOS", "Obsequios por turno", subtitulo,
     [{ t: "Impulsadora", w: 30 }, { t: "Día", w: 12 }, { t: "Horario", w: 20 }, { t: "Lugar", w: 28 }, { t: "Cuartos de Esencial", w: 12, num: true }, { t: "Cócteles", w: 11, num: true }, { t: "Shots de Esencial", w: 11, num: true }, { t: "Otros obsequios", w: 22 }, { t: "Lo que escribió el vendedor", w: 50 }],
     filas.map(({ t, o }) => [
       t.impulsadora, diaCorto(t.dia), `${hora(t.inicio)} a ${hora(t.fin)}`, t.lugar,
       suma(o, "Cuarto"), suma(o, "Coctel"), suma(o, "Shot"),
-      o.filter((x) => !["Cuarto", "Coctel", "Shot"].includes(x.presentacion)).map((x) => cantidadTexto(x.asignado, x.presentacion, x.marca)).join(", ") || null,
+      o.filter((x) => !columna(x)).map((x) => cantidadTexto(x.asignado, x.presentacion, x.marca)).join(", ") || null,
       [t.obsequios ? `Obsequios: ${t.obsequios}` : null, t.notas].filter(Boolean).join(". ").replace(/\s+/g, " ").trim() || null,
     ]),
     {
       total: true, destacar: [5, 6, 7],
       notas: [
-        { texto: "La app carga estos obsequios en el turno a partir de lo que escribió el vendedor (los cuartos siempre son de Esencial). La impulsadora reporta en su turno cuánto entregó y cuánto sobró." },
+        { texto: "La app carga estos obsequios en el turno a partir de lo que escribió el vendedor (cuartos y shots de la marca que escribió; si no escribió marca, de Esencial). La impulsadora reporta en su turno cuánto entregó y cuánto sobró." },
         { texto: "Para cambiar un obsequio, hazlo en la app: Programación → Degustación, en el turno, con Uso \"Obsequio\"." },
       ],
     });

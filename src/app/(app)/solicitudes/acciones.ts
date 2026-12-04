@@ -43,10 +43,18 @@ async function guardarSolicitud(datos: FormData) {
   const lugar = texto("lugar", 120);
   const direccion = texto("direccion", 160) || null;
   const municipio = texto("municipio", 40);
-  const notas = String(datos.get("notas") ?? "").trim().slice(0, 500) || null;
   const obsequios = String(datos.get("obsequios") ?? "").trim().slice(0, 300) || null;
   const prioridad = Number(datos.get("prioridad")) || null;
   const servicio = String(datos.get("servicio") ?? "impulso");
+  // Bartender: hora final obligatoria y hay que decir si va acompañado de impulsadora (queda escrito en Adicionales).
+  const conImpulso = String(datos.get("con_impulso") ?? "");
+  if (servicio === "bartender") {
+    if (!horaFin) error("Para bartender escribe la hora de inicio y la hora final.");
+    if (conImpulso !== "si" && conImpulso !== "no") error("Para bartender indica si va con impulsadora o no.");
+  }
+  const notaBartender = servicio === "bartender" ? (conImpulso === "si" ? "BARTENDER CON IMPULSADORA" : "BARTENDER SIN IMPULSADORA") : "";
+  const notasEscritas = String(datos.get("notas") ?? "").trim();
+  const notas = [notaBartender, notasEscritas].filter(Boolean).join(". ").slice(0, 500) || null;
   // Degustación que pide el vendedor (opcional), por marca y por impulsadora: cantidad y presentación.
   const degustacionPorMarca = new Map<string, string | null>();
   const nombresMarca = new Map(

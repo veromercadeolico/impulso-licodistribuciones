@@ -45,6 +45,21 @@ export default async function NuevaSolicitudPage({ searchParams }: { searchParam
             </div>
             <p className="mt-1 text-xs text-suave">El bartender no registra entrada, salida ni reporte de ventas.</p>
           </fieldset>
+          <fieldset>
+            <legend className="etiqueta">Solo si es bartender: ¿va con impulsadora?</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {[["si", "Sí, con impulsadora"], ["no", "No, solo bartender"]].map(([valor, texto]) => (
+                <label
+                  key={valor}
+                  className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-lg border border-linea bg-white px-3 text-sm font-semibold has-[:checked]:border-tinta has-[:checked]:bg-tinta has-[:checked]:text-fondo"
+                >
+                  <input type="radio" name="con_impulso" value={valor} className="sr-only" />
+                  {texto}
+                </label>
+              ))}
+            </div>
+            <p className="mt-1 text-xs text-suave">Para bartender son obligatorias la hora de inicio y la hora final.</p>
+          </fieldset>
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
               <label htmlFor="fecha" className="etiqueta">Fecha de la activación</label>
@@ -55,7 +70,7 @@ export default async function NuevaSolicitudPage({ searchParams }: { searchParam
               <input id="hora" name="hora" type="time" className="campo" required />
             </div>
             <div>
-              <label htmlFor="hora_fin" className="etiqueta">Hora final (opcional)</label>
+              <label htmlFor="hora_fin" className="etiqueta">Hora final (obligatoria en bartender)</label>
               <input id="hora_fin" name="hora_fin" type="time" className="campo" />
             </div>
             <p className="text-xs text-suave sm:col-span-3">
@@ -179,8 +194,8 @@ export default async function NuevaSolicitudPage({ searchParams }: { searchParam
           </div>
           <div>
             <label htmlFor="obsequios" className="etiqueta">Producto para regalar (opcional)</label>
-            <input id="obsequios" name="obsequios" className="campo" maxLength={300} placeholder="Ejemplo: 6 cuartos de ron, 20 shots de Amarillo" />
-            <p className="mt-1 text-xs text-suave">Obsequios por compra. No cuentan como degustación.</p>
+            <input id="obsequios" name="obsequios" className="campo" maxLength={300} placeholder="Ejemplo: 24 cuartos de RVC tradicional, 120 shots de Amarillo" />
+            <p className="mt-1 text-xs text-suave">Obsequios por compra. No cuentan como degustación. Escribe la cantidad, si son cuartos o shots y la marca; si no pones la marca, se toma Esencial.</p>
           </div>
           <div>
             <label htmlFor="notas" className="etiqueta">Adicionales</label>

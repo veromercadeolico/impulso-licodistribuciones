@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { auxiliosAlimentacion, extraerObsequios, obsequiosParaTurnos } from "./obsequios.ts";
+import { auxiliosAlimentacion, cuartosYShots, extraerObsequios, obsequiosParaTurnos } from "./obsequios.ts";
 
 test("carga cuartos y shots de Esencial y cócteles de la marca del turno, una vez por grupo", () => {
   const r = obsequiosParaTurnos([
@@ -61,4 +61,18 @@ test("evento de 10 horas o más lleva almuerzo, comida e hidratación", () => {
 test("si el primer turno termina antes de las 3 PM el auxilio es almuerzo", () => {
   const a = auxiliosAlimentacion([t("Rita", "2026-11-28 09:00", "2026-11-28 13:00"), t("Rita", "2026-11-28 14:00", "2026-11-28 18:00")]);
   assert.deepEqual([a[0].almuerzo, a[0].comida], [18000, 0]);
+});
+
+test("cuartos y shots de obsequio con la marca que escribe el vendedor (sin marca: Esencial)", () => {
+  assert.deepEqual(cuartosYShots("24 cuartos de RVC tradicional, 120 shots de Amarillo"), [
+    { marca: "RVC", presentacion: "Cuarto", asignado: 24 },
+    { marca: "AA", presentacion: "Shot", asignado: 120 },
+  ]);
+  assert.deepEqual(cuartosYShots("24 RVCE 250ML 120 AA 50ML"), [
+    { marca: "RVC", presentacion: "Cuarto", asignado: 24 },
+    { marca: "AA", presentacion: "Shot", asignado: 120 },
+  ]);
+  assert.deepEqual(cuartosYShots("12 cuartos VIERNES NEGRO. Horario 4 - 8 PM."), [{ marca: "ESE", presentacion: "Cuarto", asignado: 12 }]);
+  assert.deepEqual(cuartosYShots("6 shot esencial Gracias"), [{ marca: "ESE", presentacion: "Shot", asignado: 6 }]);
+  assert.deepEqual(cuartosYShots("2 AA 750 - 2 RVCCO 750"), []);
 });
