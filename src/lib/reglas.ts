@@ -289,6 +289,9 @@ export const MARCAS_SIN_MEDIA = ["CHEERS"];
 /** Presentación que sí existe para la marca: una media de Cheers pasa a botella. */
 export const presentacionDisponible = (marca: string, presentacion: string) =>
   presentacion === "Media" && MARCAS_SIN_MEDIA.includes(marca) ? "Botella" : presentacion;
+/** Presentaciones que se pueden elegir para una marca: a Cheers no se le ofrece media. */
+export const presentacionesDe = (marca: string, lista: readonly string[]) =>
+  MARCAS_SIN_MEDIA.includes(marca) ? lista.filter((p) => p !== "Media") : [...lista];
 
 /**
  * Consumo en la noche (desde las 6 PM): en Armenia empieza a las 9:00 PM (hasta las 12:30 AM); en los demás

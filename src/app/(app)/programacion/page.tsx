@@ -3,10 +3,11 @@ import { Icono } from "@/components/iconos";
 import { FiltroSolicitudes } from "@/components/FiltroSolicitudes";
 import { NoAprobarVarias } from "@/components/NoAprobarVarias";
 import { AprobarVarios } from "@/components/AprobarVarios";
+import { MarcaYPresentacion } from "@/components/MarcaYPresentacion";
 import { Avisos, Encabezado, Insignia, Kpi, SelectorPeriodo, Tarjeta, Uniforme, Vacio } from "@/components/ui";
 import { exigirRol } from "@/lib/auth";
 import { sql } from "@/lib/db";
-import { fechaCorta, hora, PRESENTACIONES, PRIORIDADES, sumarDias } from "@/lib/formato";
+import { fechaCorta, hora, PRIORIDADES, sumarDias } from "@/lib/formato";
 import { periodoSeleccionado } from "@/lib/periodos";
 import { DIAS_ALERTA_REPORTE, duracionPedida, esConsumoTarde, finDeSolicitud, franjaDe, ordenarSolicitudes, type Alerta } from "@/lib/reglas";
 import { DETALLE_APROBADO_TURNO, pasosPermitidos, puedeEditar, puedePublicar, type EstadoFlujo } from "@/lib/flujo";
@@ -430,12 +431,7 @@ export default async function ProgramacionPage({ searchParams }: { searchParams:
                   <option value="degustacion">Degustación</option>
                   <option value="obsequio">Obsequio</option>
                 </select>
-                <select name="marca" defaultValue={s.marca_codigo} aria-label="Marca" className="campo">
-                  {marcas.map((m) => <option key={m.codigo} value={m.codigo}>{m.nombre}</option>)}
-                </select>
-                <select name="presentacion" aria-label="Presentación" className="campo">
-                  {PRESENTACIONES.map((p) => <option key={p}>{p}</option>)}
-                </select>
+                <MarcaYPresentacion marcas={marcas as { codigo: string; nombre: string }[]} marcaInicial={s.marca_codigo} />
                 <input name="cantidad" type="number" min={1} required aria-label="Cantidad" placeholder="Cant." className="campo" />
                 <button className="boton-sec">Asignar</button>
               </form>

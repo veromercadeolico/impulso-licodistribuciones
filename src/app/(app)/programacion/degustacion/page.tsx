@@ -1,7 +1,8 @@
+import { MarcaYPresentacion } from "@/components/MarcaYPresentacion";
 import { Avisos, Encabezado, SelectorPeriodo, Tarjeta, Uniforme, Vacio } from "@/components/ui";
 import { exigirRol } from "@/lib/auth";
 import { sql } from "@/lib/db";
-import { fechaCorta, horario, ITEMS_OFICINA, PRESENTACIONES } from "@/lib/formato";
+import { fechaCorta, horario, ITEMS_OFICINA } from "@/lib/formato";
 import { periodoSeleccionado } from "@/lib/periodos";
 import { asignarDegustacion, guardarOficina, quitarDegustacion } from "../acciones";
 import { PestanasProgramacion } from "../pestanas";
@@ -121,12 +122,7 @@ export default async function DegustacionPage({ searchParams }: { searchParams: 
                 <option value="degustacion">Degustación</option>
                 <option value="obsequio">Obsequio</option>
               </select>
-              <select name="marca" defaultValue={t.marca} aria-label="Marca" className="campo">
-                {marcas.map((m) => <option key={m.codigo} value={m.codigo}>{m.nombre}</option>)}
-              </select>
-              <select name="presentacion" aria-label="Presentación" className="campo">
-                {PRESENTACIONES.map((p) => <option key={p}>{p}</option>)}
-              </select>
+              <MarcaYPresentacion marcas={marcas as { codigo: string; nombre: string }[]} marcaInicial={t.marca} />
               <input name="cantidad" type="number" min={1} required aria-label="Cantidad" placeholder="Cant." className="campo" />
               <button className="boton-sec">Asignar</button>
             </form>

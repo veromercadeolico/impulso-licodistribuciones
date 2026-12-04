@@ -13,6 +13,7 @@ import {
   tiempoIncompleto,
   unidadesReducidas,
   presentacionDisponible,
+  presentacionesDe,
 } from "./reglas.ts";
 
 const base = { impulsadoraId: "a", municipio: "ARMENIA" };
@@ -401,4 +402,10 @@ test("Cheers no viene en media: la degustación en media pasa a botella; las dem
   assert.equal(presentacionDisponible("CHEERS", "Botella"), "Botella");
   assert.equal(presentacionDisponible("AA", "Media"), "Media");
   assert.equal(presentacionDisponible("RVC", "Media"), "Media");
+});
+
+test("a Cheers no se le ofrece media; a las demás marcas sí", () => {
+  const lista = ["Media", "Botella", "Coctel"];
+  assert.deepEqual(presentacionesDe("CHEERS", lista), ["Botella", "Coctel"]);
+  assert.deepEqual(presentacionesDe("AA", lista), lista);
 });

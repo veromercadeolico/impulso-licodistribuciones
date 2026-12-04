@@ -4,6 +4,7 @@ import { Avisos, Encabezado, Tarjeta, Uniforme } from "@/components/ui";
 import { exigirRol } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { hoyBogota, MUNICIPIOS, PRESENTACIONES, SERVICIOS } from "@/lib/formato";
+import { presentacionesDe } from "@/lib/reglas";
 import { crearSolicitud } from "../acciones";
 
 const COLOR_UNIFORME: Record<string, string> = { AA: "amarillo", ESE: "azul", RVC: "rojo" };
@@ -115,7 +116,7 @@ export default async function NuevaSolicitudPage({ searchParams }: { searchParam
                       Presentación
                       <select name={`deg_pres_${m.codigo}`} defaultValue="" className="campo mt-0.5 px-2">
                         <option value="">Selecciona</option>
-                        {PRESENTACIONES.map((p) => <option key={p} value={p}>{p}</option>)}
+                        {presentacionesDe(m.codigo, PRESENTACIONES).map((p) => <option key={p} value={p}>{p}</option>)}
                       </select>
                     </label>
                   </div>
