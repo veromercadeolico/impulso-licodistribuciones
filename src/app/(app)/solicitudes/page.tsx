@@ -32,6 +32,28 @@ function Filtro({ href, activo, children }: { href: string; activo: boolean; chi
   );
 }
 
+type DegustacionPedida = { cantidad?: number; presentacion?: string; otras?: { marca: string; cantidad?: number; presentacion?: string }[] } | null;
+
+/** "2 botellas", en minúscula y en plural si hace falta. */
+function cantidadTexto(cantidad?: number, presentacion?: string): string {
+  if (!cantidad || !presentacion) return "";
+  const p = presentacion.toLowerCase();
+  return `${cantidad} ${cantidad === 1 ? p : `${p}s`}`;
+}
+
+/** Degustación que pidió el vendedor, con la de las otras marcas si es una sola impulsadora para varias. */
+function textoDegustacion(d: DegustacionPedida, marca: string, nombres: Map<string, string>): string {
+  const principal = cantidadTexto(d?.cantidad, d?.presentacion);
+  const otras = (d?.otras ?? [])
+    .map((o) => {
+      const c = cantidadTexto(o.cantidad, o.presentacion);
+      return c ? `${c} de ${nombres.get(o.marca) ?? o.marca}` : "";
+    })
+    .filter(Boolean);
+  if (!principal && !otras.length) return "No la llenaste: se asigna la de tu canal";
+  return [principal && `${principal} de ${marca}`, ...otras].filter(Boolean).join(" + ");
+}
+
 export default async function SolicitudesPage({ searchParams }: { searchParams: Params }) {
   const usuario = await exigirRol("vendedor", "trade", "director");
   // Trade Marketing y la Gerencia comercial ven las solicitudes de todos los vendedores; cada vendedor solo las suyas.
@@ -42,9 +64,9 @@ export default async function SolicitudesPage({ searchParams }: { searchParams: 
   const publicado = actual.estado === "publicado";
   const comentarios = veTodas ? await comentariosDeSemana(actual.id) : new Map();
 
-  const [registros, canales] = await Promise.all([
+  const [registros, canales, marcas] = await Promise.all([
     sql`SELECT s.id, s.fecha::text, s.hora::text, s.hora_fin::text, s.notas, s.prioridad, s.extemporanea, s.estado, s.vendedor_id, s.canal AS canal_codigo,
-      s.creado_en::text AS creado_orden, s.motivo_rechazo, s.servicio, s.obsequios,
+      s.creado_en::text AS creado_orden, s.motivo_rechazo, s.servicio, s.obsequios, s.degustacion_pedida,
       (SELECT string_agg(mo.nombre, ' + ') FROM jsonb_to_recordset(COALESCE(s.degustacion_pedida->'otras', '[]'::jsonb)) AS o(marca text)
         JOIN marcas mo ON mo.codigo = o.marca) AS otras_marcas, p.direccion, m.nombre AS marca, m.uniforme, c.nombre AS canal, p.nombre AS lugar, p.municipio,
       (s.creado_en AT TIME ZONE 'America/Bogota')::text AS creado, v.nombre AS vendedor,
@@ -62,7 +84,9 @@ export default async function SolicitudesPage({ searchParams }: { searchParams: 
     WHERE (${veTodas} OR s.vendedor_id = ${usuario.id}) AND s.periodo_id = ${actual.id}
     ORDER BY s.creado_en`,
     sql`SELECT codigo, nombre FROM canales ORDER BY orden`,
+    sql`SELECT codigo, nombre FROM marcas`,
   ]);
+  const nombreMarca = new Map(marcas.map((m) => [m.codigo as string, m.nombre as string]));
   const todas = ordenarSolicitudes(
     registros.map((s) => ({ ...s, prioridad: s.prioridad as number | null, creadoEn: s.creado_orden as string })),
   );
@@ -191,6 +215,35 @@ export default async function SolicitudesPage({ searchParams }: { searchParams: 
                   </form>
                 )}
               </div>
+              <details className="mt-2">
+                <summary className="min-h-10 cursor-pointer py-2 text-sm font-semibold underline underline-offset-2">
+                  {s.vendedor_id === usuario.id ? "Ver todo lo que enviaste" : "Ver la solicitud completa"}
+                </summary>
+                <dl className="mt-1 space-y-1.5 rounded-xl bg-gris px-3.5 py-3 text-sm">
+                  {[
+                    ["Estado", estado],
+                    ["Servicio", s.servicio === "bartender" ? "Bartender" : "Impulso"],
+                    ["Marca", s.marca],
+                    ["Canal", s.canal],
+                    ["Fecha", fechaCorta(s.fecha)],
+                    ["Horario", s.hora_fin ? `${hora(s.hora)} a ${hora(s.hora_fin)}` : `Desde las ${hora(s.hora)} (sin hora final)`],
+                    ["Establecimiento", s.lugar],
+                    ["Dirección", s.direccion || "Sin dirección"],
+                    ["Municipio", s.municipio],
+                    ["Relevancia", s.prioridad ? PRIORIDADES[s.prioridad] : "Sin indicar"],
+                    ["Degustación pedida", textoDegustacion(s.degustacion_pedida, s.marca, nombreMarca)],
+                    ["Obsequios", s.obsequios || "Ninguno"],
+                    ["Notas", s.notas || "Sin notas"],
+                    ["Enviada", `${fechaCorta(s.creado)} a las ${hora(s.creado)}`],
+                    ...(veTodas ? [["Vendedor", s.vendedor]] : []),
+                  ].map(([k, v]) => (
+                    <div key={k} className="flex gap-2">
+                      <dt className="w-32 shrink-0 text-suave">{k}</dt>
+                      <dd className="min-w-0 font-medium break-words">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </details>
               {veTodas && (comentarios.get(s.id) ?? []).length > 0 && (
                 <ul id={`c-${s.id}`} className="mt-2 space-y-1.5 scroll-mt-28">
                   {(comentarios.get(s.id) ?? []).map((c: { cuerpo: string; fecha: string }, n: number) => (
