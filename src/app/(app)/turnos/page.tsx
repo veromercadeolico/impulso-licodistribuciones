@@ -29,6 +29,10 @@ export default async function TurnosPage() {
   // Turnos en Bodega, Oficina o Mercadeo: no se programan; la persona registra entrada y salida.
   const turnosArea = await sql`SELECT id, area, entrada_en::text AS entrada, salida_en::text AS salida
     FROM turnos_area WHERE impulsadora_id = ${usuario.id} ORDER BY entrada_en DESC LIMIT 20`;
+  // Turnos de apoyo en bodega que asignó el jefe de bodega (la llegada se registra igual, en "Bodega").
+  const bodega = await sql`SELECT b.inicio::text, b.fin::text, b.tarea, a.nombre AS asignado_por FROM turnos_bodega b
+    JOIN usuarios a ON a.id = b.asignado_por
+    WHERE b.impulsadora_id = ${usuario.id} AND NOT b.cancelado AND b.fin > ${ahoraBogota()}::timestamp ORDER BY b.inicio`;
   const abierto = turnosArea.find((a) => !a.salida);
   const cerrados = turnosArea.filter((a) => a.salida);
   const ahora = ahoraBogota();
@@ -108,6 +112,20 @@ export default async function TurnosPage() {
           </details>
         )}
       </section>
+
+      {bodega.length > 0 && (
+        <>
+          <h2 className="mb-4 titulo text-lg">Turnos de apoyo en bodega</h2>
+          <ul className="mb-10 divide-y divide-linea rounded-lg border border-linea bg-white">
+            {bodega.map((b, i) => (
+              <li key={i} className="px-4 py-3 text-sm">
+                <strong>{fechaLarga(b.inicio)}</strong> · {horario(b.inicio, b.fin)} · {b.tarea}
+                <span className="block text-xs text-suave">Asignado por {b.asignado_por}. Al llegar, registra tu entrada en &quot;¿Dónde trabajas hoy?&quot; → Bodega.</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
 
       <h2 className="mb-4 titulo text-lg">Próximos turnos</h2>
       {proximos.length === 0 && <Vacio>No tienes turnos pendientes.</Vacio>}

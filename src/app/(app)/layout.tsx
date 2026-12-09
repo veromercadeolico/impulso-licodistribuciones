@@ -19,6 +19,7 @@ const MENU: Record<Rol, ItemNav[]> = {
     { href: "/programacion", texto: "Programación", icono: "calendario" },
     { href: "/solicitudes", texto: "Solicitudes", icono: "lista" },
     { href: "/reportes", texto: "Efectividad", icono: "grafico" },
+    { href: "/bodega", texto: "Bodega", icono: "lista" },
     { href: "/admin/usuarios", texto: "Equipo", icono: "usuarios" },
     { href: "/admin/puntos", texto: "Puntos", icono: "pin" },
   ],
@@ -32,6 +33,7 @@ const MENU: Record<Rol, ItemNav[]> = {
     { href: "/reportes", texto: "Desempeño", icono: "grafico" },
     { href: "/calendario", texto: "Programación", icono: "calendario" },
   ],
+  jefe_bodega: [{ href: "/bodega", texto: "Turnos de bodega", icono: "calendario" }],
   supervisor: [
     { href: "/programacion", texto: "Programación", icono: "calendario" },
     { href: "/calendario", texto: "Por día y canal", icono: "lista" },

@@ -73,7 +73,7 @@ export default async function UsuariosPage({ searchParams }: { searchParams: Pro
     <>
       <Encabezado
         titulo={esAdmin ? "Usuarios" : "Equipo"}
-        detalle={`${usuarios.length} registrados · ${sinCedula} sin cédula${esAdmin ? "" : " · vendedores, impulsadoras, supervisión y gerencia comercial"}`}
+        detalle={`${usuarios.length} registrados · ${sinCedula} sin cédula${esAdmin ? "" : " · vendedores, impulsadoras, supervisión, gerencia comercial y bodega"}`}
       >
         <a href="/api/admin/plantilla" className="boton-sec">Descargar plantilla Excel</a>
       </Encabezado>

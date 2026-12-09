@@ -8,7 +8,7 @@ const COOKIE = "sesion";
 const DURACION_S = 60 * 60 * 24 * 14;
 const clave = () => new TextEncoder().encode(process.env.SESSION_SECRET!);
 
-export type Rol = "admin" | "trade" | "vendedor" | "impulsadora" | "lider_canal" | "director" | "supervisor";
+export type Rol = "admin" | "trade" | "vendedor" | "impulsadora" | "lider_canal" | "director" | "supervisor" | "jefe_bodega";
 export type Usuario = {
   id: string;
   cedula: string;
@@ -74,6 +74,7 @@ export function inicioPorRol(rol: Rol): string {
     lider_canal: "/reportes",
     director: "/solicitudes",
     supervisor: "/programacion",
+    jefe_bodega: "/bodega",
   };
   return rutas[rol];
 }

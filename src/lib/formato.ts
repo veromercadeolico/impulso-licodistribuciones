@@ -72,6 +72,7 @@ export const ROLES: Record<string, string> = {
   lider_canal: "Líder de canal",
   director: "Gerente comercial",
   supervisor: "Supervisión",
+  jefe_bodega: "Jefe de bodega",
 };
 
 export const MUNICIPIOS = [

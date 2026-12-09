@@ -258,3 +258,20 @@ ALTER TABLE reportes_venta ADD COLUMN IF NOT EXISTS establecimientos jsonb;
 
 -- Hora final opcional de la solicitud (diciembre 2026). Si está vacía, el turno dura lo normal del canal.
 ALTER TABLE solicitudes ADD COLUMN IF NOT EXISTS hora_fin time;
+
+-- Jefe de bodega (diciembre 2026): asigna turnos de apoyo en bodega (por ejemplo, estampillar) a las impulsadoras.
+-- Perfil nuevo y tabla nueva y vacía: no cambian datos existentes. La persona registra su llegada en turnos_area (área bodega).
+ALTER TABLE usuarios DROP CONSTRAINT IF EXISTS usuarios_rol_check;
+ALTER TABLE usuarios ADD CONSTRAINT usuarios_rol_check CHECK (rol IN ('admin','trade','vendedor','impulsadora','lider_canal','director','supervisor','jefe_bodega'));
+CREATE TABLE IF NOT EXISTS turnos_bodega (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  impulsadora_id uuid NOT NULL REFERENCES usuarios(id),
+  inicio timestamp NOT NULL,
+  fin timestamp NOT NULL,
+  tarea text NOT NULL,
+  asignado_por uuid NOT NULL REFERENCES usuarios(id),
+  cancelado boolean NOT NULL DEFAULT false,
+  creado_en timestamptz NOT NULL DEFAULT now(),
+  CHECK (fin > inicio)
+);
+CREATE INDEX IF NOT EXISTS turnos_bodega_persona_idx ON turnos_bodega (impulsadora_id, inicio);
