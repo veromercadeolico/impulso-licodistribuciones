@@ -79,9 +79,12 @@ export type TurnoConTexto = {
 };
 export type ObsequioTurno = { turno_id: string; marca: string; presentacion: string; asignado: number };
 
+/** Marcas con su propio coctel; las demás (rones) usan el coctel de ron Daiquirí. */
+const MARCAS_COCTEL_PROPIO = ["AA", "CHEERS"];
+
 /**
  * Obsequios que la app carga en cada turno a partir de lo que escribió el vendedor, para que la impulsadora
- * reporte en su turno cuánto entregó y cuánto sobró: cuartos y shots (de la marca escrita; si no, de Esencial), y cócteles de la marca del turno.
+ * reporte en su turno cuánto entregó y cuánto sobró: cuartos y shots (de la marca escrita; si no, de Esencial), y cócteles de la marca del turno (los de ron, como Daiquirí en RVC).
  * Se cargan en el primer turno de cada grupo (los turnos deben venir ordenados por hora).
  */
 export function obsequiosParaTurnos(turnos: TurnoConTexto[]): ObsequioTurno[] {
@@ -93,7 +96,8 @@ export function obsequiosParaTurnos(turnos: TurnoConTexto[]): ObsequioTurno[] {
     if (t.yaTiene) continue;
     const o = extraerObsequios(t.texto);
     for (const x of cuartosYShots(t.texto)) salida.push({ turno_id: t.id, ...x });
-    if (o.cocteles) salida.push({ turno_id: t.id, marca: t.marca, presentacion: "Coctel", asignado: o.cocteles });
+    // Los cócteles de ron (Tradicional, Esencial, Carta de Oro, Juan de la Cruz) son todos Daiquirí: van como uno solo, en RVC.
+    if (o.cocteles) salida.push({ turno_id: t.id, marca: MARCAS_COCTEL_PROPIO.includes(t.marca) ? t.marca : "RVC", presentacion: "Coctel", asignado: o.cocteles });
   }
   return salida;
 }

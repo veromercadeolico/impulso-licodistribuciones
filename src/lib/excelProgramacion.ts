@@ -514,7 +514,7 @@ function consolidadoPedido(hoja: ExcelJS.Worksheet, deg: DegustacionExcel[], ofi
       const conAnchetas = anchetas && g.marca === "ESE" && g.presentacion === "Cuarto";
       return {
         marca: NOMBRE_MARCA[g.marca] ?? g.marca,
-        referencia: NOMBRE_PRESENTACION[g.presentacion] ?? g.presentacion,
+        referencia: g.marca === "RVC" && g.presentacion === "Coctel" ? "Coctel de ron Daiquirí" : NOMBRE_PRESENTACION[g.presentacion] ?? g.presentacion,
         uso: [...g.usos].join(" y ") || "Solo inventario",
         turnos: g.turnos.size + (conAnchetas ? anchetas.solicitudes : 0),
         cantidad: conAnchetas ? { formula: `${g.cantidad}+${anchetas.formula}` } : g.cantidad,
