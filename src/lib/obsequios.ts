@@ -74,13 +74,15 @@ export type TurnoConTexto = {
   /** Solicitudes enviadas juntas comparten grupo: sus obsequios se cargan una sola vez. */
   grupo: string;
   texto: string;
+  /** El vendedor siempre pide cócteles de ron Daiquirí, aunque el turno sea de otra marca (Supermercados, Oscar). */
+  soloDaiquiri?: boolean;
   /** El grupo ya tiene obsequios cargados (por la app o a mano por Trade). */
   yaTiene: boolean;
 };
 export type ObsequioTurno = { turno_id: string; marca: string; presentacion: string; asignado: number };
 
-/** Marcas con su propio coctel; las demás (rones) usan el coctel de ron Daiquirí. */
-const MARCAS_COCTEL_PROPIO = ["AA", "CHEERS"];
+/** Solo Amarillo tiene coctel propio; los demás (rones, Cheers no tiene) usan el coctel de ron Daiquirí. */
+const MARCAS_COCTEL_PROPIO = ["AA"];
 
 /**
  * Obsequios que la app carga en cada turno a partir de lo que escribió el vendedor, para que la impulsadora
@@ -97,7 +99,8 @@ export function obsequiosParaTurnos(turnos: TurnoConTexto[]): ObsequioTurno[] {
     const o = extraerObsequios(t.texto);
     for (const x of cuartosYShots(t.texto)) salida.push({ turno_id: t.id, ...x });
     // Los cócteles de ron (Tradicional, Esencial, Carta de Oro, Juan de la Cruz) son todos Daiquirí: van como uno solo, en RVC.
-    if (o.cocteles) salida.push({ turno_id: t.id, marca: MARCAS_COCTEL_PROPIO.includes(t.marca) ? t.marca : "RVC", presentacion: "Coctel", asignado: o.cocteles });
+    // Solo Amarillo tiene coctel propio, salvo los vendedores que siempre piden Daiquirí.
+    if (o.cocteles) salida.push({ turno_id: t.id, marca: !t.soloDaiquiri && MARCAS_COCTEL_PROPIO.includes(t.marca) ? t.marca : "RVC", presentacion: "Coctel", asignado: o.cocteles });
   }
   return salida;
 }

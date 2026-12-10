@@ -95,6 +95,9 @@ async function asignarDegustacionBase(periodoId: string, soloTurno: string | nul
     ON CONFLICT (turno_id, marca, presentacion) DO NOTHING`;
 }
 
+/** Vendedores cuyos cócteles siempre son de ron Daiquirí, sea cual sea la marca del turno (Oscar, Supermercados). */
+const VENDEDORES_SOLO_DAIQUIRI = ["e24c11d9-485b-4894-9cab-341efa55451c"];
+
 /**
  * Carga como obsequio los cuartos y shots de Esencial y los cócteles que el vendedor escribió en su solicitud,
  * para que la impulsadora reporte en su turno cuánto entregó y cuánto sobró. Una vez por grupo de solicitudes,
@@ -102,7 +105,7 @@ async function asignarDegustacionBase(periodoId: string, soloTurno: string | nul
  */
 async function asignarObsequiosDeTexto(periodoId: string) {
   const filas = await sql`SELECT t.id, t.marca, COALESCE(s.grupo::text, s.id::text) AS grupo,
-      concat_ws(' ', s.obsequios, s.notas) AS texto,
+      concat_ws(' ', s.obsequios, s.notas) AS texto, s.vendedor_id = ANY(${VENDEDORES_SOLO_DAIQUIRI}::uuid[]) AS "soloDaiquiri",
       EXISTS (SELECT 1 FROM degustacion d JOIN turnos t2 ON t2.id = d.turno_id LEFT JOIN solicitudes s2 ON s2.id = t2.solicitud_id
         WHERE d.tipo = 'obsequio' AND NOT t2.cancelado AND COALESCE(s2.grupo::text, s2.id::text) = COALESCE(s.grupo::text, s.id::text)) AS "yaTiene"
     FROM turnos t JOIN solicitudes s ON s.id = t.solicitud_id

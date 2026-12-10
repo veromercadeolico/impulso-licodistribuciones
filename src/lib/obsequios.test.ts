@@ -2,18 +2,22 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { auxiliosAlimentacion, cuartosYShots, extraerObsequios, obsequiosParaTurnos } from "./obsequios.ts";
 
-test("carga cuartos y shots de Esencial y cócteles de la marca del turno, una vez por grupo", () => {
+test("carga cuartos y shots de Esencial y cócteles (Amarillo propio; ron y Cheers, Daiquirí), una vez por grupo", () => {
   const r = obsequiosParaTurnos([
     { id: "t1", marca: "AA", grupo: "g1", texto: "6 cuartos. Viernes negro", yaTiene: false },
     { id: "t2", marca: "ESE", grupo: "g1", texto: "6 cuartos. Viernes negro", yaTiene: false },
     { id: "t3", marca: "CHEERS", grupo: "g2", texto: "Cocteles: 6. Merch: 3.", yaTiene: false },
     { id: "t4", marca: "ESE", grupo: "g3", texto: "6 shot esencial", yaTiene: false },
     { id: "t5", marca: "AA", grupo: "g4", texto: "12 cuartos", yaTiene: true },
+    { id: "t6", marca: "AA", grupo: "g5", texto: "Cocteles: 8", yaTiene: false },
+    { id: "t7", marca: "AA", grupo: "g6", texto: "Cocteles: 8", yaTiene: false, soloDaiquiri: true },
   ]);
   assert.deepEqual(r, [
     { turno_id: "t1", marca: "ESE", presentacion: "Cuarto", asignado: 6 },
-    { turno_id: "t3", marca: "CHEERS", presentacion: "Coctel", asignado: 6 },
+    { turno_id: "t3", marca: "RVC", presentacion: "Coctel", asignado: 6 },
     { turno_id: "t4", marca: "ESE", presentacion: "Shot", asignado: 6 },
+    { turno_id: "t6", marca: "AA", presentacion: "Coctel", asignado: 8 },
+    { turno_id: "t7", marca: "RVC", presentacion: "Coctel", asignado: 8 },
   ]);
 });
 
