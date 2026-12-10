@@ -1,4 +1,4 @@
-import { MarcarTodas } from "@/components/MarcarTodas";
+import { BotonesFila, BuscadorImpulsadoras, MarcarVisibles } from "@/components/FiltroDisponibilidad";
 import { Avisos, Encabezado, SelectorPeriodo } from "@/components/ui";
 import { exigirRol } from "@/lib/auth";
 import { sql } from "@/lib/db";
@@ -31,7 +31,10 @@ export default async function DisponibilidadPage({ searchParams }: { searchParam
       <form id="form-disp" action={guardarDisponibilidad}>
         <input type="hidden" name="periodo" value={actual.id} />
         <div className="mb-3 flex flex-wrap justify-between gap-2">
-          <MarcarTodas formulario="form-disp" />
+          <div className="flex flex-wrap gap-2">
+            <BuscadorImpulsadoras formulario="form-disp" />
+            <MarcarVisibles formulario="form-disp" />
+          </div>
           <button className="boton">Guardar disponibilidad</button>
         </div>
         <div className="tarjeta overflow-x-auto p-2.5">
@@ -50,11 +53,12 @@ export default async function DisponibilidadPage({ searchParams }: { searchParam
             </thead>
             <tbody>
               {impulsadoras.map((i) => (
-                <tr key={i.id}>
+                <tr key={i.id} data-fila={i.id} data-buscar={`${i.nombre} ${i.municipio ?? ""}`}>
                   <td className="sticky left-0 z-[1] min-w-44 bg-gris">
                     <span className="font-medium">{i.nombre}</span>
                     <br />
                     <span className="text-xs text-suave">{i.municipio ?? "Sin municipio"}</span>
+                    <BotonesFila fila={i.id} />
                   </td>
                   {dias.flatMap((d) =>
                     (["tarde", "noche"] as const).map((f) => {
