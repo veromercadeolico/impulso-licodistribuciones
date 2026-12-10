@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import { esNoche, ocupaNoche } from "./franjas";
 import { hora, ITEMS_OFICINA } from "./formato";
 import { FILA_DATOS_LICO, FUENTE_TITULO, hojaLico, LICO, ponerSello } from "./marcaExcel";
 import { auxiliosAlimentacion, CUARTOS_POR_ANCHETA, extraerObsequios } from "./obsequios";
@@ -87,7 +88,6 @@ const partes = (fecha: string) => {
   return { dia: DIAS[d.getUTCDay()], num: d.getUTCDate(), mes: MESES[d.getUTCMonth()], mesNum: d.getUTCMonth() + 1, anio: d.getUTCFullYear() };
 };
 const horario = (t: TurnoExcel) => `${hora(t.inicio)} A ${hora(t.fin)}`;
-const esNoche = (inicio: string) => Number(inicio.slice(11, 13)) >= 18;
 
 /** Columna de la hoja del día: R.V.C (H-I), ESENCIAL (J-K), AMA (L-N). El resto va en OTRO. */
 function columnaDia(marca: string, presentacion: string): number | null {
@@ -308,7 +308,7 @@ function hojaDia(
     const r = hoja.getRow(inicioEquipo + 1 + i);
     const suyos = turnos.filter((t) => t.impulsadora === imp.nombre);
     const franja = (noche: boolean): [string, string] => {
-      const lugares = suyos.filter((t) => esNoche(t.inicio) === noche).map((t) => t.lugar.toUpperCase());
+      const lugares = suyos.filter((t) => (noche ? ocupaNoche(t) : !esNoche(t.inicio))).map((t) => t.lugar.toUpperCase());
       if (lugares.length) return [lugares.join(" / "), BLANCO];
       return disponibles.has(`${imp.nombre}|${dia}|${noche ? "noche" : "tarde"}`) ? ["DISPONIBLE", DISPONIBLE] : ["NO DISPONIBLE", NO_DISPONIBLE];
     };
