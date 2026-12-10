@@ -4,15 +4,22 @@ import { useEffect, useState } from "react";
 import { Icono } from "./iconos";
 
 type Opcion = { valor: string; texto: string };
-type Filtro = { texto: string; canal: string; estado: string; dia: string };
-const VACIO: Filtro = { texto: "", canal: "", estado: "", dia: "" };
+type Filtro = { texto: string; canal: string; estado: string; dia: string; sup: string };
+const VACIO: Filtro = { texto: "", canal: "", estado: "", dia: "", sup: "" };
 
 function normalizar(t: string) {
   return t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 }
 
 /** Filtra en el navegador las solicitudes de la lista, sin recargar la página. */
-export function FiltroSolicitudes({ lista, clave, canales, dias }: { lista: string; clave: string; canales: Opcion[]; dias: Opcion[] }) {
+export function FiltroSolicitudes({ lista, clave, canales, dias, supervision }: {
+  lista: string;
+  clave: string;
+  canales: Opcion[];
+  dias: Opcion[];
+  /** Nombre de Supervisión (por ejemplo, "Sara"): muestra el filtro de turnos aprobados o por aprobar. */
+  supervision?: string;
+}) {
   const [f, setF] = useState<Filtro>(VACIO);
   const [conteo, setConteo] = useState({ visibles: 0, total: 0 });
 
@@ -36,6 +43,7 @@ export function FiltroSolicitudes({ lista, clave, canales, dias }: { lista: stri
         (!f.canal || d.canal === f.canal) &&
         (!f.estado || (f.estado === "sin_impulsadora" ? d.sinimp === "1" : d.estado === f.estado)) &&
         (!f.dia || d.dia === f.dia) &&
+        (!f.sup || d.sup === f.sup) &&
         palabras.every((p) => normalizar(d.texto ?? "").includes(p));
       li.hidden = !ok;
       if (ok) visibles++;
@@ -45,11 +53,11 @@ export function FiltroSolicitudes({ lista, clave, canales, dias }: { lista: stri
 
   const cambiar = (k: keyof Filtro) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setF((v) => ({ ...v, [k]: e.target.value }));
-  const activo = f.texto || f.canal || f.estado || f.dia;
+  const activo = f.texto || f.canal || f.estado || f.dia || f.sup;
 
   return (
     <div className="tarjeta-compacta mb-4">
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]">
+      <div className={`grid gap-3 ${supervision ? "lg:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]" : "lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]"}`}>
         <div className="relative">
           <label htmlFor="buscar-solicitud" className="sr-only">Buscar solicitudes</label>
           <Icono nombre="buscar" className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-suave" />
@@ -77,6 +85,13 @@ export function FiltroSolicitudes({ lista, clave, canales, dias }: { lista: stri
           <option value="">Todos los días</option>
           {dias.map((d) => <option key={d.valor} value={d.valor}>{d.texto}</option>)}
         </select>
+        {supervision && (
+          <select aria-label={`Revisión de ${supervision}`} value={f.sup} onChange={cambiar("sup")} className="campo">
+            <option value="">Revisión: todos</option>
+            <option value="aprobado">Aprobados por {supervision}</option>
+            <option value="falta">Falta aprobar por {supervision}</option>
+          </select>
+        )}
       </div>
       <div className="mt-3 flex items-center justify-between gap-3 text-sm text-suave">
         <p aria-live="polite">Mostrando {conteo.visibles} de {conteo.total} solicitudes</p>

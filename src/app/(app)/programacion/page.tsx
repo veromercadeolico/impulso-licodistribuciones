@@ -326,6 +326,7 @@ export default async function ProgramacionPage({ searchParams }: { searchParams:
           clave={actual.id}
           canales={canales.map((c) => ({ valor: c.codigo, texto: c.nombre }))}
           dias={[...new Set(orden.map((s) => s.fecha as string))].sort().map((d) => ({ valor: d, texto: fechaCorta(d) }))}
+          supervision={nombresSupervision}
         />
       )}
       {esSupervision && flujo.publicada && (() => {
@@ -459,6 +460,7 @@ export default async function ProgramacionPage({ searchParams }: { searchParams:
               data-canal={s.canal_codigo}
               data-estado={s.estado}
               data-sinimp={s.estado === "pendiente" && !s.turno_id ? "1" : "0"}
+              data-sup={s.turno_id ? (aprobados.has(s.turno_id) ? "aprobado" : "falta") : ""}
               data-dia={s.fecha}
               data-texto={[s.lugar, s.vendedor, s.municipio, s.canal, s.marca, s.notas, s.obsequios, s.direccion].filter(Boolean).join(" ")}
             >
