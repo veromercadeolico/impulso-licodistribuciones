@@ -95,6 +95,7 @@ export const PRESENTACIONES = ["Media", "Botella", "Litro", "Tetra", "Cuarto", "
 export const ITEMS_OFICINA: { marca: string; presentacion: string }[] = [
   { marca: "RVC", presentacion: "Cuarto" },
   { marca: "ESE", presentacion: "Cuarto" },
+  { marca: "AA", presentacion: "Media" },
   { marca: "JUAN_CRUZ", presentacion: "Media" },
   { marca: "JUAN_CRUZ", presentacion: "Botella" },
 ];
