@@ -504,7 +504,7 @@ function consolidadoPedido(hoja: ExcelJS.Worksheet, deg: DegustacionExcel[], ofi
     g.turnos.add(d.turno_id);
     g.cantidad += d.asignado;
   }
-  // Cuartos de RVC y de Esencial siempre van, aunque no se hayan asignado, para llevar el inventario de oficina.
+  // Las referencias fijas de oficina (cuartos de RVC y Esencial, Juan de la Cruz) siempre van, aunque no se hayan asignado.
   for (const i of ITEMS_OFICINA) grupo(i.marca, i.presentacion);
   // Las anchetas llevan cuartos de Esencial: se suman a la misma fila para restar una sola vez lo de la oficina.
   if (anchetas) grupo("ESE", "Cuarto").usos.add("Anchetas");

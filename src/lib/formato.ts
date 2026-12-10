@@ -95,6 +95,8 @@ export const PRESENTACIONES = ["Media", "Botella", "Litro", "Tetra", "Cuarto", "
 export const ITEMS_OFICINA: { marca: string; presentacion: string }[] = [
   { marca: "RVC", presentacion: "Cuarto" },
   { marca: "ESE", presentacion: "Cuarto" },
+  { marca: "JUAN_CRUZ", presentacion: "Media" },
+  { marca: "JUAN_CRUZ", presentacion: "Botella" },
 ];
 export const PRIORIDADES: Record<number, string> = { 1: "Alta", 2: "Media", 3: "Baja" };
 

@@ -21,7 +21,7 @@ export default async function DegustacionPage({ searchParams }: { searchParams: 
     sql`SELECT d.id, d.turno_id, d.marca, d.presentacion, d.tipo, d.asignado, d.usado, d.sobrante
       FROM degustacion d JOIN turnos t ON t.id = d.turno_id
       WHERE t.periodo_id = ${actual.id} AND NOT t.cancelado ORDER BY d.marca, d.presentacion`,
-    // Lo asignado en los turnos, más las referencias fijas de oficina (cuartos de RVC y de Esencial) y lo que ya se guardó en oficina.
+    // Lo asignado en los turnos, más las referencias fijas de oficina (ITEMS_OFICINA) y lo que ya se guardó en oficina.
     sql`WITH x AS (SELECT d.* FROM degustacion d JOIN turnos t ON t.id = d.turno_id WHERE t.periodo_id = ${actual.id} AND NOT t.cancelado),
         claves AS (SELECT marca, presentacion FROM x
           UNION SELECT f.marca, f.presentacion FROM jsonb_to_recordset(${JSON.stringify(ITEMS_OFICINA)}::jsonb) AS f(marca text, presentacion text)
