@@ -102,11 +102,12 @@ function columnaDia(marca: string, presentacion: string): number | null {
 /** Columna del cuadro "DEGUSTACION SOLICITADA". */
 function columnaDegustacion(marca: string, presentacion: string): number | null {
   const tabla: Record<string, Record<string, number>> = {
-    RVC: { Media: 2, Botella: 3, Tetra: 4, Cuarto: 5 },
+    // Los cócteles de ron son Daiquirí (columna RTD DAHIQUIRI); los de Amarillo, la columna RTD de AMA.
+    RVC: { Media: 2, Botella: 3, Tetra: 4, Cuarto: 5, Coctel: 10 },
     CARTA_ORO: { Media: 6, Botella: 7 },
     JUAN_CRUZ: { Media: 8, Botella: 9 },
     ESE: { Media: 11, Botella: 12, Shot: 13, Cuarto: 14 },
-    AA: { Media: 17, Botella: 18, Litro: 19, Shot: 21, Tetra: 22 },
+    AA: { Media: 17, Botella: 18, Litro: 19, Coctel: 20, Shot: 21, Tetra: 22 },
   };
   if (marca === "CHEERS") return 16;
   return tabla[marca]?.[presentacion] ?? null;
@@ -467,7 +468,11 @@ function hojaDegustacion(libro: ExcelJS.Workbook, deg: DegustacionExcel[], ofici
     coctelesBartender.forEach((texto, i) => { hoja.getCell(r + 2 + i, 1).value = texto; });
     r += coctelesBartender.length + 3;
   }
-  consolidadoPedido(hoja, deg, oficina, r === 11 ? 12 : r + 1, anchetas);
+  // El consolidado va en su propia hoja, justo después de DEGUSTACION.
+  const pedido = libro.addWorksheet("CONSOLIDADO");
+  [29, 12, 24, 18, 11, 13, 12, 14, 12].forEach((w, i) => { pedido.getColumn(i + 1).width = w; });
+  consolidadoPedido(pedido, deg, oficina, 1, anchetas);
+  ponerSello(libro, pedido, 9.3, 0.1, 70);
 }
 
 const NOMBRE_MARCA: Record<string, string> = {
@@ -481,7 +486,7 @@ const NOMBRE_MARCA: Record<string, string> = {
 const NOMBRE_PRESENTACION: Record<string, string> = { Media: "Media 375 ml", Botella: "Botella 750 ml", Litro: "Litro", Cuarto: "Cuarto 1/4", Shot: "Shot", Coctel: "Coctel" };
 
 /**
- * Consolidado por marca y referencia, debajo del cuadro: lo que se necesita, lo que hay en la oficina
+ * Consolidado por marca y referencia, en la hoja CONSOLIDADO: lo que se necesita, lo que hay en la oficina
  * (Programación → Degustación → En oficina), lo que hay que solicitar y lo que sobra. Las cuentas son fórmulas.
  */
 /** Una fila del consolidado: la cantidad puede ser una fórmula que suma otra hoja (OBSEQUIOS, ANCHETAS). */
