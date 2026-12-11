@@ -5,7 +5,8 @@ import { exigirRol } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { RegistroArea } from "@/components/RegistroArea";
 import { minutosEntre } from "@/lib/consolidado";
-import { ahoraBogota, AREAS_TURNO, duracion, fechaCorta, fechaLarga, hora, horario, sumarDias } from "@/lib/formato";
+import { ahoraBogota, AREAS_TURNO, duracion, fechaCorta, fechaLarga, hora, horario, numero, sumarDias } from "@/lib/formato";
+import { AUXILIO_TRANSPORTE_TURNO, quincenaDe, turnosPorDia, VALOR_TURNO, VALOR_TURNO_TOTAL } from "@/lib/quincena";
 import { DIAS_ALERTA_REPORTE } from "@/lib/reglas";
 
 function Paso({ hecho, texto }: { hecho: boolean; texto: string }) {
@@ -33,6 +34,18 @@ export default async function TurnosPage() {
   const bodega = await sql`SELECT b.inicio::text, b.fin::text, b.tarea, a.nombre AS asignado_por FROM turnos_bodega b
     JOIN usuarios a ON a.id = b.asignado_por
     WHERE b.impulsadora_id = ${usuario.id} AND NOT b.cancelado AND b.fin > ${ahoraBogota()}::timestamp ORDER BY b.inicio`;
+  // Consolidado de la quincena: solo turnos trabajados (con salida registrada), con las reglas de la nómina.
+  const q = quincenaDe(ahoraBogota());
+  const [impulsoQ, areasQ] = await Promise.all([
+    sql`SELECT t.inicio::text, t.fin::text FROM turnos t
+      WHERE t.impulsadora_id = ${usuario.id} AND t.publicado AND NOT t.cancelado
+        AND t.inicio::date BETWEEN ${q.desde}::date AND ${q.hasta}::date
+        AND EXISTS (SELECT 1 FROM asistencias a WHERE a.turno_id = t.id AND a.tipo = 'salida')`,
+    sql`SELECT entrada_en::text AS entrada, salida_en::text AS salida FROM turnos_area
+      WHERE impulsadora_id = ${usuario.id} AND salida_en IS NOT NULL AND entrada_en::date BETWEEN ${q.desde}::date AND ${q.hasta}::date`,
+  ]);
+  const diasQ = turnosPorDia(impulsoQ as { inicio: string; fin: string }[], areasQ as { entrada: string; salida: string }[]);
+  const turnosQ = Math.round(diasQ.reduce((n, d) => n + d.turnos, 0) * 10) / 10;
   const abierto = turnosArea.find((a) => !a.salida);
   const cerrados = turnosArea.filter((a) => a.salida);
   const ahora = ahoraBogota();
@@ -69,6 +82,35 @@ export default async function TurnosPage() {
   return (
     <>
       <Encabezado titulo={`Hola, ${usuario.nombre.split(" ")[0]}`} detalle="Estos son tus turnos de impulso." />
+      <section className="mb-8 tarjeta" aria-label="Tu quincena">
+        <p className="text-xs font-bold tracking-wide text-suave uppercase">Tu quincena · {q.nombre} ({q.dias})</p>
+        <div className="mt-2 flex flex-wrap items-end gap-x-10 gap-y-3">
+          <p>
+            <span className="block text-4xl font-bold">{numero(turnosQ, turnosQ % 1 ? 1 : 0)}</span>
+            <span className="text-sm text-suave">{turnosQ === 1 ? "turno trabajado" : "turnos trabajados"}</span>
+          </p>
+          <p>
+            <span className="block text-4xl font-bold text-marca-fuerte">${numero(turnosQ * VALOR_TURNO_TOTAL)}</span>
+            <span className="text-sm text-suave">equivalen a</span>
+          </p>
+        </div>
+        <p className="mt-3 text-xs text-suave">
+          Cada turno: ${numero(VALOR_TURNO)} + ${numero(AUXILIO_TRANSPORTE_TURNO)} de auxilio de transporte = ${numero(VALOR_TURNO_TOTAL)}. Cuentan los turnos con salida registrada; Bodega, Oficina y Mercadeo cuentan 1,2 por día (2 si sales a las 9:00 PM o después). Es un valor de referencia: el pago final lo confirma la nómina.
+        </p>
+        {diasQ.length > 0 && (
+          <details className="mt-3">
+            <summary className="cursor-pointer text-sm font-semibold">Ver por día</summary>
+            <ul className="mt-2 divide-y divide-linea text-sm">
+              {diasQ.map((d) => (
+                <li key={d.fecha} className="flex justify-between gap-3 py-1.5">
+                  <span>{fechaLarga(d.fecha + " 00:00")}</span>
+                  <span className="font-semibold">{numero(d.turnos, d.turnos % 1 ? 1 : 0)} {d.turnos === 1 ? "turno" : "turnos"}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </section>
       {sinReporte.length > 0 && (
         <div role="alert" className="mb-8 rounded-xl border border-error bg-error-claro px-4 py-3 text-error">
           <p className="flex items-center gap-2 font-semibold">
