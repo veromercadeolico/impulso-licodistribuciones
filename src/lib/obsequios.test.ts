@@ -73,8 +73,12 @@ test("cuartos y shots de obsequio con la marca que escribe el vendedor (sin marc
     { marca: "AA", presentacion: "Shot", asignado: 120 },
   ]);
   assert.deepEqual(cuartosYShots("24 RVCE 250ML 120 AA 50ML"), [
-    { marca: "RVC", presentacion: "Cuarto", asignado: 24 },
+    { marca: "ESE", presentacion: "Cuarto", asignado: 24 },
     { marca: "AA", presentacion: "Shot", asignado: 120 },
+  ]);
+  assert.deepEqual(cuartosYShots("120 SHOTS AA 24 RVCE"), [
+    { marca: "AA", presentacion: "Shot", asignado: 120 },
+    { marca: "ESE", presentacion: "Cuarto", asignado: 24 },
   ]);
   assert.deepEqual(cuartosYShots("12 cuartos VIERNES NEGRO. Horario 4 - 8 PM."), [{ marca: "ESE", presentacion: "Cuarto", asignado: 12 }]);
   assert.deepEqual(cuartosYShots("6 shot esencial Gracias"), [{ marca: "ESE", presentacion: "Shot", asignado: 6 }]);

@@ -36,7 +36,8 @@ export function extraerObsequios(texto: string | null | undefined): Obsequios {
 /** Marca escrita junto al obsequio ("de RVC", "amarillo", "tradicional"...). Sin marca: Esencial. */
 export function marcaDeObsequio(resto: string): string {
   const t = sinTildes(resto);
-  if (/\b(esencial|ese)\b/.test(t)) return "ESE";
+  // "RVCE" es Ron Viejo de Caldas Esencial.
+  if (/\b(esencial|ese|rvce)\b/.test(t)) return "ESE";
   if (/\b(amarillo|aa)\b/.test(t)) return "AA";
   if (/\bcarta\b/.test(t)) return "CARTA_ORO";
   if (/\bjuan\b/.test(t)) return "JUAN_CRUZ";
@@ -47,7 +48,7 @@ export function marcaDeObsequio(resto: string): string {
 
 /**
  * Cuartos y shots de obsequio con su marca: "24 cuartos de RVC tradicional", "120 shots de Amarillo",
- * "24 RVC 250ML" (cuarto), "120 AA 50ML" (shot). Si no escriben la marca, son de Esencial.
+ * "24 RVC 250ML" (cuarto), "120 AA 50ML" (shot), "24 RVCE" (cuartos de Esencial). Si no escriben la marca, son de Esencial.
  */
 export function cuartosYShots(texto: string | null | undefined): { marca: string; presentacion: "Cuarto" | "Shot"; asignado: number }[] {
   const t = sinTildes(texto ?? "");
@@ -61,6 +62,8 @@ export function cuartosYShots(texto: string | null | undefined): { marca: string
   for (const m of t.matchAll(/(\d+)\s+([a-z][a-z ]{0,30}?)\s*\b(250|50)\s*ml\b/g)) {
     sumarA(marcaDeObsequio(m[2]), m[3] === "250" ? "Cuarto" : "Shot", Number(m[1]));
   }
+  // "24 rvce" sin tamaño: cuartos de Esencial (con "250ml" ya los contó el paso anterior).
+  for (const m of t.matchAll(/(\d+)\s+rvce\b(?!\s*250\s*ml)/g)) sumarA("ESE", "Cuarto", Number(m[1]));
   return [...total].map(([k, asignado]) => {
     const [marca, presentacion] = k.split("|");
     return { marca, presentacion: presentacion as "Cuarto" | "Shot", asignado };
