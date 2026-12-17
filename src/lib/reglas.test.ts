@@ -387,12 +387,15 @@ test("un lugar prioritario se cubre primero con una sola impulsadora; la segunda
 test("Fonda La Floresta en la noche va con dos impulsadoras de prioridad; los demás lugares con una", async () => {
   const { cuposPrioridad } = await import("./reglas.ts");
   assert.equal(cuposPrioridad({ canal: "CONSUMO", lugar: "Fonda La Floresta", inicio: "2026-12-05 21:00" }), 2);
+  assert.equal(cuposPrioridad({ canal: "CONSUMO", lugar: "Fonda de la floresta", inicio: "2026-12-05 21:00" }), 2);
   assert.equal(cuposPrioridad({ canal: "CONSUMO", lugar: "Dos Cielos", inicio: "2026-12-05 21:00" }), 1);
 });
 
-test("degustación fija: La Floresta 2 botellas AA + 2 ESE, Dos Cielos 2 botellas AA, el resto sin fija", async () => {
+test("degustación fija: La Floresta 2 botellas AA + 1 ESE, Dos Cielos 2 botellas AA, el resto sin fija", async () => {
   const { degustacionDeLugar } = await import("./reglas.ts");
-  assert.deepEqual(degustacionDeLugar("Fonda La Floresta"), [{ marca: "AA", presentacion: "Botella", cantidad: 2 }, { marca: "ESE", presentacion: "Botella", cantidad: 2 }]);
+  const floresta = [{ marca: "AA", presentacion: "Botella", cantidad: 2 }, { marca: "ESE", presentacion: "Botella", cantidad: 1 }];
+  assert.deepEqual(degustacionDeLugar("Fonda La Floresta"), floresta);
+  assert.deepEqual(degustacionDeLugar("Fonda de la floresta"), floresta);
   assert.deepEqual(degustacionDeLugar("Dos Cielos"), [{ marca: "AA", presentacion: "Botella", cantidad: 2 }]);
   assert.equal(degustacionDeLugar("Furatena"), null);
 });

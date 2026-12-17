@@ -203,7 +203,7 @@ export const LUGARES_PRIORITARIOS: Record<string, LugarPrioritario[]> = {
   SUPERMERCADOS: [{ texto: "CARULLA ARMENIA NORTE" }, { texto: "CARULLA ARMENIA PLAZA" }, { texto: "VENTANILLA VERDE CENTRO" }],
   MAYORISTAS: [{ texto: "PEDRO" }, { texto: "ALIRIO" }, { texto: "DESCUENTO" }], // Pedro Mina, Alirio Mina y Descuento
   CONSUMO: [
-    { texto: "FONDA LA FLORESTA", franja: "noche", cupos: 2 }, // dos impulsadoras: una de Amarillo y una de Esencial
+    { texto: "FLORESTA", franja: "noche", cupos: 2 }, // Fonda La Floresta (o "Fonda de la floresta"): una de Amarillo y una de Esencial
     { texto: "DOS CIELOS", franja: "noche" },
     { texto: "CENTENARIO", franja: "noche" }, // Mall (o "Moll") Centenario: una persona fija
     { texto: "TOXICA", franja: "noche", dias: [5, 6] }, // La Tóxica, viernes y sábado
@@ -231,11 +231,11 @@ export function cuposPrioridad(s: { lugar?: string | null; canal?: string | null
 
 /**
  * Degustación fija por lugar (diciembre 2026): reemplaza la que pidió el vendedor y la del canal.
- * Fonda La Floresta: 2 botellas de Amarillo y 2 de Esencial. Dos Cielos: 2 botellas de Amarillo.
+ * Fonda La Floresta (o "Fonda de la floresta"): 2 botellas de Amarillo y 1 de Esencial. Dos Cielos: 2 botellas de Amarillo.
  */
 export type DegustacionFija = { marca: string; presentacion: string; cantidad: number };
 export const DEGUSTACION_POR_LUGAR: { texto: string; degustacion: DegustacionFija[] }[] = [
-  { texto: "FONDA LA FLORESTA", degustacion: [{ marca: "AA", presentacion: "Botella", cantidad: 2 }, { marca: "ESE", presentacion: "Botella", cantidad: 2 }] },
+  { texto: "FLORESTA", degustacion: [{ marca: "AA", presentacion: "Botella", cantidad: 2 }, { marca: "ESE", presentacion: "Botella", cantidad: 1 }] },
   { texto: "DOS CIELOS", degustacion: [{ marca: "AA", presentacion: "Botella", cantidad: 2 }] },
 ];
 export function degustacionDeLugar(lugar: string | null | undefined): DegustacionFija[] | null {
