@@ -94,6 +94,7 @@ export const PRESENTACIONES = ["Media", "Botella", "Litro", "Tetra", "Cuarto", "
 /** Referencias que siempre aparecen en el inventario de oficina, aunque esa semana no se hayan asignado. */
 export const ITEMS_OFICINA: { marca: string; presentacion: string }[] = [
   { marca: "RVC", presentacion: "Cuarto" },
+  { marca: "RVC", presentacion: "Media" },
   { marca: "ESE", presentacion: "Cuarto" },
   { marca: "AA", presentacion: "Media" },
   { marca: "JUAN_CRUZ", presentacion: "Media" },

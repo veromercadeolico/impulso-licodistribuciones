@@ -61,7 +61,7 @@ export default async function DegustacionPage({ searchParams }: { searchParams: 
                   {consolidado.map((c) => (
                     <tr key={`${c.marca}${c.presentacion}`}>
                       <td>{c.marca}</td>
-                      <td>{c.presentacion}</td>
+                      <td>{c.marca === "RVC" && c.presentacion === "Coctel" ? "Coctel Daiquirí" : c.presentacion}</td>
                       <td>{c.tipos ? String(c.tipos).split(",").map((t) => (t === "obsequio" ? "Obsequio" : "Degustación")).join(" y ") : "Solo inventario"}</td>
                       <td className="num">{c.asignado}</td>
                       <td className="num">
