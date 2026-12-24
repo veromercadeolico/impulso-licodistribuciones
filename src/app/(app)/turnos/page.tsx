@@ -3,10 +3,12 @@ import { Encabezado, EtiquetaPortada, Portada, Vacio } from "@/components/ui";
 import { Icono } from "@/components/iconos";
 import { exigirRol } from "@/lib/auth";
 import { sql } from "@/lib/db";
+import { DegustacionPorSolicitar } from "@/components/DegustacionPorSolicitar";
 import { RegistroArea } from "@/components/RegistroArea";
 import { minutosEntre } from "@/lib/consolidado";
 import { ahoraBogota, AREAS_TURNO, duracion, fechaCorta, fechaLarga, hora, horario, numero, sumarDias } from "@/lib/formato";
 import { AUXILIO_TRANSPORTE_TURNO, quincenaDe, turnosPorDia, VALOR_TURNO, VALOR_TURNO_TOTAL } from "@/lib/quincena";
+import type { FilaPorSolicitar } from "@/lib/porSolicitar";
 import { DIAS_ALERTA_REPORTE } from "@/lib/reglas";
 
 function Paso({ hecho, texto }: { hecho: boolean; texto: string }) {
@@ -34,6 +36,12 @@ export default async function TurnosPage() {
   const bodega = await sql`SELECT b.inicio::text, b.fin::text, b.tarea, a.nombre AS asignado_por FROM turnos_bodega b
     JOIN usuarios a ON a.id = b.asignado_por
     WHERE b.impulsadora_id = ${usuario.id} AND NOT b.cancelado AND b.fin > ${ahoraBogota()}::timestamp ORDER BY b.inicio`;
+  // Degustación y obsequios de los turnos publicados que aún no terminan: lo que debe solicitar.
+  const porSolicitar = await sql`SELECT t.id AS turno_id, t.inicio::text, t.fin::text, p.nombre AS lugar, p.municipio,
+      d.marca, m.nombre AS marca_nombre, m.uniforme, d.presentacion, d.asignado, d.tipo
+    FROM turnos t JOIN puntos p ON p.id = t.punto_id JOIN degustacion d ON d.turno_id = t.id JOIN marcas m ON m.codigo = d.marca
+    WHERE t.impulsadora_id = ${usuario.id} AND t.publicado AND NOT t.cancelado AND d.asignado > 0 AND t.fin > ${ahoraBogota()}::timestamp
+    ORDER BY t.inicio`;
   // Consolidado de la quincena: solo turnos trabajados (con salida registrada), con las reglas de la nómina.
   const q = quincenaDe(ahoraBogota());
   const [impulsoQ, areasQ] = await Promise.all([
@@ -129,6 +137,7 @@ export default async function TurnosPage() {
           </ul>
         </div>
       )}
+      <DegustacionPorSolicitar filas={porSolicitar as FilaPorSolicitar[]} />
       <section className="mb-10 tarjeta">
         {abierto ? (
           <>
