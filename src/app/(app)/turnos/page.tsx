@@ -90,6 +90,32 @@ export default async function TurnosPage() {
   return (
     <>
       <Encabezado titulo={`Hola, ${usuario.nombre.split(" ")[0]}`} detalle="Estos son tus turnos de impulso." />
+      {/* El registro va de primero: es lo que buscan al llegar al punto. */}
+      <section className="mb-8 tarjeta">
+        {abierto ? (
+          <>
+            <p className="text-xs font-bold tracking-wide text-suave uppercase">Turno en curso</p>
+            <h2 className="titulo mt-1 text-lg">{AREAS_TURNO[abierto.area]}</h2>
+            <p className="mb-3 text-sm text-suave">
+              Entrada registrada a las <strong className="text-tinta">{hora(abierto.entrada)}</strong> del {fechaCorta(abierto.entrada)}. Al terminar, registra tu salida.
+            </p>
+            <RegistroArea tipo="salida" turnoAreaId={abierto.id} />
+          </>
+        ) : (
+          <details>
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
+              <span>
+                <span className="block font-semibold">¿Dónde trabajas hoy?</span>
+                <span className="block text-sm text-suave">Impulso, Bodega, Oficina o Mercadeo. Los turnos de Bodega, Oficina y Mercadeo se registran aquí, sin reporte de ventas.</span>
+              </span>
+              <span className="boton-sec shrink-0">Registrar</span>
+            </summary>
+            <div className="mt-4 border-t border-linea pt-4">
+              <RegistroArea tipo="entrada" turnoImpulsoHoy={impulsoHoy ? { id: impulsoHoy.id, lugar: impulsoHoy.lugar, horario: horario(impulsoHoy.inicio, impulsoHoy.fin) } : null} />
+            </div>
+          </details>
+        )}
+      </section>
       <section className="mb-8 tarjeta" aria-label="Tu quincena">
         <p className="text-xs font-bold tracking-wide text-suave uppercase">Tu quincena · {q.nombre} ({q.dias})</p>
         <div className="mt-2 flex flex-wrap items-end gap-x-10 gap-y-3">
@@ -138,31 +164,6 @@ export default async function TurnosPage() {
         </div>
       )}
       <DegustacionPorSolicitar filas={porSolicitar as FilaPorSolicitar[]} />
-      <section className="mb-10 tarjeta">
-        {abierto ? (
-          <>
-            <p className="text-xs font-bold tracking-wide text-suave uppercase">Turno en curso</p>
-            <h2 className="titulo mt-1 text-lg">{AREAS_TURNO[abierto.area]}</h2>
-            <p className="mb-3 text-sm text-suave">
-              Entrada registrada a las <strong className="text-tinta">{hora(abierto.entrada)}</strong> del {fechaCorta(abierto.entrada)}. Al terminar, registra tu salida.
-            </p>
-            <RegistroArea tipo="salida" turnoAreaId={abierto.id} />
-          </>
-        ) : (
-          <details>
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
-              <span>
-                <span className="block font-semibold">¿Dónde trabajas hoy?</span>
-                <span className="block text-sm text-suave">Impulso, Bodega, Oficina o Mercadeo. Los turnos de Bodega, Oficina y Mercadeo se registran aquí, sin reporte de ventas.</span>
-              </span>
-              <span className="boton-sec shrink-0">Registrar</span>
-            </summary>
-            <div className="mt-4 border-t border-linea pt-4">
-              <RegistroArea tipo="entrada" turnoImpulsoHoy={impulsoHoy ? { id: impulsoHoy.id, lugar: impulsoHoy.lugar, horario: horario(impulsoHoy.inicio, impulsoHoy.fin) } : null} />
-            </div>
-          </details>
-        )}
-      </section>
 
       {bodega.length > 0 && (
         <>
