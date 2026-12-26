@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { registrarTurnoArea } from "@/app/(app)/turnos/acciones";
+import { enviarSeguro } from "@/lib/envio";
 import { comprimir, intentarUbicar } from "./RegistroAsistencia";
 
 // Impulso va primero. Los turnos de impulso siempre salen de la programación: al elegirlo no se registra aquí,
@@ -52,15 +53,23 @@ export function RegistroArea({
       setMensaje("Obteniendo tu ubicación…");
       const ubicacion = await intentarUbicar();
       setMensaje("Enviando…");
-      const r = await registrarTurnoArea({
-        tipo,
-        area: area ?? undefined,
-        turnoAreaId,
-        fotoBase64: foto.split(",")[1],
-        lat: ubicacion?.lat ?? null,
-        lng: ubicacion?.lng ?? null,
-      });
-      if (r.error) return setMensaje(r.error);
+      const r = await enviarSeguro(
+        () => registrarTurnoArea({
+          tipo,
+          area: area ?? undefined,
+          turnoAreaId,
+          fotoBase64: foto.split(",")[1],
+          lat: ubicacion?.lat ?? null,
+          lng: ubicacion?.lng ?? null,
+        }),
+        `Tu ${tipo} no se pudo enviar, puede ser por falta de señal. Tu foto sigue aquí: revisa tus datos o el wifi y toca otra vez "Registrar ${tipo}".`,
+      );
+      if (r.error) {
+        setMensaje(r.error);
+        // Si el envío anterior sí alcanzó a llegar, al refrescar se ve el turno como quedó.
+        if (/^(Ya tienes|No tienes) un turno abierto/.test(r.error)) router.refresh();
+        return;
+      }
       setMensaje("");
       setFoto(null);
       setArea(null);

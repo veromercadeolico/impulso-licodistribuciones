@@ -3,6 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { registrarAsistencia } from "@/app/(app)/turnos/acciones";
+import { enviarSeguro } from "@/lib/envio";
 
 const LADO_MAXIMO = 1280;
 
@@ -80,14 +81,22 @@ export function RegistroAsistencia({ turnoId, tipo }: { turnoId: string; tipo: "
       // La ubicación es opcional: si el celular no la entrega, el registro se hace igual, sin ubicación.
       const { ubicacion } = await obtenerUbicacion();
       setMensaje("Enviando…");
-      const r = await registrarAsistencia({
-        turnoId,
-        tipo,
-        fotoBase64: foto.split(",")[1],
-        lat: ubicacion?.lat ?? null,
-        lng: ubicacion?.lng ?? null,
-      });
-      if (r.error) return setMensaje(r.error);
+      const r = await enviarSeguro(
+        () => registrarAsistencia({
+          turnoId,
+          tipo,
+          fotoBase64: foto.split(",")[1],
+          lat: ubicacion?.lat ?? null,
+          lng: ubicacion?.lng ?? null,
+        }),
+        `Tu ${nombre} no se pudo enviar, puede ser por falta de señal. Tu foto sigue aquí: revisa tus datos o el wifi y toca otra vez "Registrar ${nombre}".`,
+      );
+      if (r.error) {
+        setMensaje(r.error);
+        // Si el envío anterior sí alcanzó a llegar, al refrescar se ve la hora registrada.
+        if (r.error.includes("ya fue registrada")) router.refresh();
+        return;
+      }
       setMensaje("");
       setFoto(null);
       router.refresh();

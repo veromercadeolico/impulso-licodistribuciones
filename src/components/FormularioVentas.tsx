@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState, useTransition } from "react";
 import { enviarReporteVentas } from "@/app/(app)/turnos/acciones";
+import { enviarSeguro } from "@/lib/envio";
 import { ACTIVIDADES_COMPETENCIA } from "@/lib/competencia";
 import { buscarReferencias, esDeLaMarca, ordenarPorLiquidador, type ProductoVenta } from "@/lib/liquidador";
 
@@ -44,7 +45,10 @@ export function FormularioVentas({
         const datos = new FormData(e.currentTarget);
         setAviso(null);
         iniciarEnvio(async () => {
-          const r = await enviarReporteVentas(datos);
+          const r = await enviarSeguro(
+            () => enviarReporteVentas(datos),
+            "El reporte no se pudo enviar, puede ser por falta de señal. Lo que escribiste sigue aquí: revisa tus datos o el wifi y vuelve a enviarlo.",
+          );
           if (r?.error) {
             setAviso(r.error);
             setTimeout(() => avisoRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 0);
